@@ -1,0 +1,24 @@
+[Unit]
+Description=TokenPlanGate
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=tokenplangate
+Group=tokenplangate
+StateDirectory=tokenplangate
+StateDirectoryMode=0700
+UMask=0077
+EnvironmentFile=-/etc/tokenplangate/environment
+ExecStart=/usr/local/bin/tokenplangate serve --data /var/lib/tokenplangate
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=45s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

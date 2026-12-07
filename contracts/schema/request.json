@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TokenPlanGate request summary",
+  "type": "object",
+  "required": ["request_id", "time", "model", "status", "stream"],
+  "properties": {
+    "request_id": { "type": "string" },
+    "ts": { "type": ["number", "null"] },
+    "time": { "type": ["string", "null"], "format": "date-time" },
+    "model": { "type": "string" },
+    "status": { "type": "string" },
+    "stream": { "type": "boolean" },
+    "peak": { "type": ["boolean", "null"] },
+    "multiplier": { "type": ["number", "null"] },
+    "input_tokens": { "type": ["integer", "null"] },
+    "output_tokens": { "type": ["integer", "null"] },
+    "cached_tokens": { "type": ["integer", "null"] },
+    "reasoning_tokens": { "type": ["integer", "null"] },
+    "total_tokens": { "type": ["integer", "null"] },
+    "input_yuan": { "type": ["number", "null"] },
+    "output_yuan": { "type": ["number", "null"] },
+    "cache_yuan": { "type": ["number", "null"] },
+    "yuan": { "type": ["number", "null"] },
+    "error": { "type": ["string", "null"] },
+    "client_ip": { "type": ["string", "null"] },
+    "http_status": { "type": ["integer", "null"] },
+    "duration_ms": { "type": ["integer", "null"] },
+    "first_token_ms": { "type": ["integer", "null"] },
+    "detail_state": { "enum": ["captured", "not_captured", "pruned", "summary_only", "unavailable", null] }
+  }
+}

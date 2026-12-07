@@ -1,0 +1,17 @@
+# Linux host networking lets the gateway reach a Sub2API management endpoint
+# bound to 127.0.0.1 on the host. The gateway uses its configured listen address.
+services:
+  gateway:
+    image: tokenplangate:v1.0.2
+    build:
+      context: ../..
+      dockerfile: deploy/container/Dockerfile
+    network_mode: host
+    command: ["serve", "--data", "/data"]
+    volumes:
+      - state:/data
+    restart: unless-stopped
+    stop_grace_period: 45s
+
+volumes:
+  state:

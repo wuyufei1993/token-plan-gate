@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TokenPlanGate management settings",
+  "type": "object",
+  "required": ["value", "revision"],
+  "properties": {
+    "revision": { "type": "integer", "minimum": 1 },
+    "value": { "type": "object" }
+  }
+}

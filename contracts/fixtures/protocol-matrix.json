@@ -1,0 +1,1414 @@
+{
+  "description": "Synthetic compatibility sample captured through legacy protocols.py. Replace $request_id with the inbound request ID.",
+  "actual_model": "sample-real",
+  "alias": "sample-alias",
+  "extra_body": {
+    "model": "ignored-extra",
+    "stream": "ignored-extra",
+    "metadata": {
+      "fixture": "injected"
+    }
+  },
+  "upstream_reply": {
+    "id": "resp_upstream",
+    "object": "response",
+    "model": "sample-real",
+    "created_at": 1720000000,
+    "status": "completed",
+    "output": [
+      {
+        "type": "reasoning",
+        "summary": [
+          {
+            "type": "summary_text",
+            "text": "Plan."
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "你好!"
+          }
+        ]
+      },
+      {
+        "type": "function_call",
+        "call_id": "call_a",
+        "name": "lookup",
+        "arguments": "{\"city\":\"上海\"}"
+      },
+      {
+        "type": "function_call",
+        "call_id": "call_b",
+        "name": "clock",
+        "arguments": "{\"zone\":\"UTC\"}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1000,
+      "output_tokens": 200,
+      "input_tokens_details": {
+        "cached_tokens": 400
+      },
+      "output_tokens_details": {
+        "reasoning_tokens": 17
+      }
+    }
+  },
+  "upstream_events": [
+    {
+      "type": "response.created",
+      "response": {
+        "id": "resp_upstream",
+        "object": "response",
+        "model": "sample-real",
+        "created_at": 1720000000,
+        "status": "in_progress"
+      },
+      "sequence_number": 0
+    },
+    {
+      "type": "response.reasoning_summary_text.delta",
+      "output_index": 0,
+      "summary_index": 0,
+      "delta": "Plan.",
+      "sequence_number": 1
+    },
+    {
+      "type": "response.output_text.delta",
+      "output_index": 1,
+      "content_index": 0,
+      "delta": "你",
+      "sequence_number": 2
+    },
+    {
+      "type": "response.output_item.added",
+      "output_index": 2,
+      "item": {
+        "type": "function_call",
+        "call_id": "call_a",
+        "name": "lookup",
+        "arguments": ""
+      },
+      "sequence_number": 3
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "output_index": 2,
+      "delta": "{\"city\":",
+      "sequence_number": 4
+    },
+    {
+      "type": "response.output_item.added",
+      "output_index": 3,
+      "item": {
+        "type": "function_call",
+        "call_id": "call_b",
+        "name": "clock",
+        "arguments": ""
+      },
+      "sequence_number": 5
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "output_index": 3,
+      "delta": "{\"zone\":",
+      "sequence_number": 6
+    },
+    {
+      "type": "response.output_text.delta",
+      "output_index": 1,
+      "content_index": 0,
+      "delta": "好",
+      "sequence_number": 7
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "output_index": 2,
+      "delta": "\"上海\"}",
+      "sequence_number": 8
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "output_index": 3,
+      "delta": "\"UTC\"}",
+      "sequence_number": 9
+    },
+    {
+      "type": "response.output_text.done",
+      "output_index": 1,
+      "content_index": 0,
+      "text": "你好!",
+      "sequence_number": 10
+    },
+    {
+      "type": "response.output_item.done",
+      "output_index": 3,
+      "item": {
+        "type": "function_call",
+        "call_id": "call_b",
+        "name": "clock",
+        "arguments": "{\"zone\":\"UTC\"}"
+      },
+      "sequence_number": 11
+    },
+    {
+      "type": "response.completed",
+      "response": {
+        "id": "resp_upstream",
+        "object": "response",
+        "model": "sample-real",
+        "created_at": 1720000000,
+        "status": "completed",
+        "output": [
+          {
+            "type": "reasoning",
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "Plan."
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "你好!"
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_a",
+            "name": "lookup",
+            "arguments": "{\"city\":\"上海\"}"
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_b",
+            "name": "clock",
+            "arguments": "{\"zone\":\"UTC\"}"
+          }
+        ],
+        "usage": {
+          "input_tokens": 1000,
+          "output_tokens": 200,
+          "input_tokens_details": {
+            "cached_tokens": 400
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 17
+          }
+        }
+      },
+      "sequence_number": 12
+    }
+  ],
+  "cases": [
+    {
+      "protocol": "responses",
+      "path": "/responses",
+      "request": {
+        "model": "sample-alias",
+        "input": "你好",
+        "reasoning": {
+          "effort": "medium"
+        },
+        "metadata": {
+          "fixture": "original"
+        }
+      },
+      "expected_upstream": {
+        "model": "sample-real",
+        "input": "你好",
+        "reasoning": {
+          "effort": "medium"
+        },
+        "metadata": {
+          "fixture": "injected"
+        },
+        "stream": false
+      },
+      "expected_reply": {
+        "id": "resp_upstream",
+        "object": "response",
+        "model": "sample-real",
+        "created_at": 1720000000,
+        "status": "completed",
+        "output": [
+          {
+            "type": "reasoning",
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "Plan."
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "你好!"
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_a",
+            "name": "lookup",
+            "arguments": "{\"city\":\"上海\"}"
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_b",
+            "name": "clock",
+            "arguments": "{\"zone\":\"UTC\"}"
+          }
+        ],
+        "usage": {
+          "input_tokens": 1000,
+          "output_tokens": 200,
+          "input_tokens_details": {
+            "cached_tokens": 400
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 17
+          }
+        }
+      },
+      "expected_events": [
+        {
+          "event": "response.created",
+          "data": {
+            "type": "response.created",
+            "response": {
+              "id": "resp_upstream",
+              "object": "response",
+              "model": "sample-real",
+              "created_at": 1720000000,
+              "status": "in_progress"
+            },
+            "sequence_number": 0
+          }
+        },
+        {
+          "event": "response.reasoning_summary_text.delta",
+          "data": {
+            "type": "response.reasoning_summary_text.delta",
+            "output_index": 0,
+            "summary_index": 0,
+            "delta": "Plan.",
+            "sequence_number": 1
+          }
+        },
+        {
+          "event": "response.output_text.delta",
+          "data": {
+            "type": "response.output_text.delta",
+            "output_index": 1,
+            "content_index": 0,
+            "delta": "你",
+            "sequence_number": 2
+          }
+        },
+        {
+          "event": "response.output_item.added",
+          "data": {
+            "type": "response.output_item.added",
+            "output_index": 2,
+            "item": {
+              "type": "function_call",
+              "call_id": "call_a",
+              "name": "lookup",
+              "arguments": ""
+            },
+            "sequence_number": 3
+          }
+        },
+        {
+          "event": "response.function_call_arguments.delta",
+          "data": {
+            "type": "response.function_call_arguments.delta",
+            "output_index": 2,
+            "delta": "{\"city\":",
+            "sequence_number": 4
+          }
+        },
+        {
+          "event": "response.output_item.added",
+          "data": {
+            "type": "response.output_item.added",
+            "output_index": 3,
+            "item": {
+              "type": "function_call",
+              "call_id": "call_b",
+              "name": "clock",
+              "arguments": ""
+            },
+            "sequence_number": 5
+          }
+        },
+        {
+          "event": "response.function_call_arguments.delta",
+          "data": {
+            "type": "response.function_call_arguments.delta",
+            "output_index": 3,
+            "delta": "{\"zone\":",
+            "sequence_number": 6
+          }
+        },
+        {
+          "event": "response.output_text.delta",
+          "data": {
+            "type": "response.output_text.delta",
+            "output_index": 1,
+            "content_index": 0,
+            "delta": "好",
+            "sequence_number": 7
+          }
+        },
+        {
+          "event": "response.function_call_arguments.delta",
+          "data": {
+            "type": "response.function_call_arguments.delta",
+            "output_index": 2,
+            "delta": "\"上海\"}",
+            "sequence_number": 8
+          }
+        },
+        {
+          "event": "response.function_call_arguments.delta",
+          "data": {
+            "type": "response.function_call_arguments.delta",
+            "output_index": 3,
+            "delta": "\"UTC\"}",
+            "sequence_number": 9
+          }
+        },
+        {
+          "event": "response.output_text.done",
+          "data": {
+            "type": "response.output_text.done",
+            "output_index": 1,
+            "content_index": 0,
+            "text": "你好!",
+            "sequence_number": 10
+          }
+        },
+        {
+          "event": "response.output_item.done",
+          "data": {
+            "type": "response.output_item.done",
+            "output_index": 3,
+            "item": {
+              "type": "function_call",
+              "call_id": "call_b",
+              "name": "clock",
+              "arguments": "{\"zone\":\"UTC\"}"
+            },
+            "sequence_number": 11
+          }
+        },
+        {
+          "event": "response.completed",
+          "data": {
+            "type": "response.completed",
+            "response": {
+              "id": "resp_upstream",
+              "object": "response",
+              "model": "sample-real",
+              "created_at": 1720000000,
+              "status": "completed",
+              "output": [
+                {
+                  "type": "reasoning",
+                  "summary": [
+                    {
+                      "type": "summary_text",
+                      "text": "Plan."
+                    }
+                  ]
+                },
+                {
+                  "type": "message",
+                  "content": [
+                    {
+                      "type": "output_text",
+                      "text": "你好!"
+                    }
+                  ]
+                },
+                {
+                  "type": "function_call",
+                  "call_id": "call_a",
+                  "name": "lookup",
+                  "arguments": "{\"city\":\"上海\"}"
+                },
+                {
+                  "type": "function_call",
+                  "call_id": "call_b",
+                  "name": "clock",
+                  "arguments": "{\"zone\":\"UTC\"}"
+                }
+              ],
+              "usage": {
+                "input_tokens": 1000,
+                "output_tokens": 200,
+                "input_tokens_details": {
+                  "cached_tokens": 400
+                },
+                "output_tokens_details": {
+                  "reasoning_tokens": 17
+                }
+              }
+            },
+            "sequence_number": 12
+          }
+        }
+      ]
+    },
+    {
+      "protocol": "chat",
+      "path": "/v1/chat/completions",
+      "request": {
+        "model": "sample-alias",
+        "reasoning_effort": "medium",
+        "max_completion_tokens": 100,
+        "messages": [
+          {
+            "role": "developer",
+            "content": "先查询"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "call_old",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_old",
+            "content": [
+              {
+                "type": "text",
+                "text": "已查到"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "你好"
+              },
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "https://example.invalid/image.png"
+                }
+              },
+              {
+                "type": "file",
+                "file": {
+                  "file_id": "fixture"
+                }
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "查找",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "function": {
+            "name": "lookup"
+          }
+        },
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "stream_options": {
+          "include_usage": true
+        }
+      },
+      "expected_upstream": {
+        "input": [
+          {
+            "type": "message",
+            "role": "developer",
+            "content": "先查询"
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_old",
+            "name": "lookup",
+            "arguments": "{}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_old",
+            "output": "已查到"
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "你好"
+              },
+              {
+                "type": "input_image",
+                "image_url": "https://example.invalid/image.png",
+                "detail": "auto"
+              },
+              {
+                "type": "input_file",
+                "file_id": "fixture"
+              }
+            ]
+          }
+        ],
+        "max_output_tokens": 100,
+        "reasoning": {
+          "effort": "medium"
+        },
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "查找",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              }
+            },
+            "type": "function",
+            "strict": false
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "name": "lookup"
+        },
+        "text": {
+          "format": {
+            "name": "answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              }
+            },
+            "type": "json_schema"
+          }
+        },
+        "model": "sample-real",
+        "stream": false,
+        "metadata": {
+          "fixture": "injected"
+        }
+      },
+      "expected_reply": {
+        "id": "$request_id",
+        "object": "chat.completion",
+        "model": "sample-alias",
+        "created": 1720000000,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "你好!",
+              "refusal": null,
+              "reasoning_content": "Plan.",
+              "tool_calls": [
+                {
+                  "id": "call_a",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"city\":\"上海\"}"
+                  }
+                },
+                {
+                  "id": "call_b",
+                  "type": "function",
+                  "function": {
+                    "name": "clock",
+                    "arguments": "{\"zone\":\"UTC\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1000,
+          "completion_tokens": 200,
+          "total_tokens": 1200,
+          "prompt_tokens_details": {
+            "cached_tokens": 400
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 17
+          }
+        }
+      },
+      "expected_events": [
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "role": "assistant",
+                  "content": ""
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "reasoning_content": "Plan."
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "你"
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 0,
+                      "function": {
+                        "name": "lookup",
+                        "arguments": ""
+                      },
+                      "id": "call_a",
+                      "type": "function"
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 0,
+                      "function": {
+                        "arguments": "{\"city\":"
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 1,
+                      "function": {
+                        "name": "clock",
+                        "arguments": ""
+                      },
+                      "id": "call_b",
+                      "type": "function"
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 1,
+                      "function": {
+                        "arguments": "{\"zone\":"
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "好"
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 0,
+                      "function": {
+                        "arguments": "\"上海\"}"
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 1,
+                      "function": {
+                        "arguments": "\"UTC\"}"
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "!"
+                },
+                "finish_reason": null,
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {},
+                "finish_reason": "tool_calls",
+                "logprobs": null
+              }
+            ],
+            "usage": null
+          }
+        },
+        {
+          "event": "",
+          "data": {
+            "id": "$request_id",
+            "object": "chat.completion.chunk",
+            "model": "sample-alias",
+            "created": 1720000000,
+            "choices": [],
+            "usage": {
+              "prompt_tokens": 1000,
+              "completion_tokens": 200,
+              "total_tokens": 1200,
+              "prompt_tokens_details": {
+                "cached_tokens": 400
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 17
+              }
+            }
+          }
+        },
+        {
+          "event": "",
+          "data": "[DONE]"
+        }
+      ]
+    },
+    {
+      "protocol": "messages",
+      "path": "/messages",
+      "request": {
+        "model": "sample-alias",
+        "max_tokens": 100,
+        "thinking": {
+          "type": "enabled",
+          "budget_tokens": 4096
+        },
+        "system": [
+          {
+            "type": "text",
+            "text": "先查询"
+          },
+          {
+            "type": "text",
+            "text": "再回答"
+          }
+        ],
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "call_old",
+                "name": "lookup",
+                "input": {}
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_old",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "已查到"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "你好"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "url",
+                  "url": "https://example.invalid/image.png"
+                }
+              },
+              {
+                "type": "document",
+                "source": {
+                  "type": "text",
+                  "data": "说明"
+                }
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "查找",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "any",
+          "disable_parallel_tool_use": true
+        },
+        "output_config": {
+          "effort": "high",
+          "format": {
+            "type": "json_schema",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected_upstream": {
+        "input": [
+          {
+            "type": "function_call",
+            "call_id": "call_old",
+            "name": "lookup",
+            "arguments": "{}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_old",
+            "output": "已查到"
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "你好"
+              },
+              {
+                "type": "input_image",
+                "image_url": "https://example.invalid/image.png",
+                "detail": "auto"
+              },
+              {
+                "type": "input_text",
+                "text": "说明"
+              }
+            ]
+          }
+        ],
+        "max_output_tokens": 100,
+        "instructions": "先查询\n\n再回答",
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              }
+            },
+            "strict": false,
+            "description": "查找"
+          }
+        ],
+        "tool_choice": "required",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "response",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              }
+            },
+            "strict": true
+          }
+        },
+        "model": "sample-real",
+        "stream": false,
+        "metadata": {
+          "fixture": "injected"
+        }
+      },
+      "expected_reply": {
+        "id": "$request_id",
+        "type": "message",
+        "role": "assistant",
+        "model": "sample-alias",
+        "content": [
+          {
+            "type": "text",
+            "text": "你好!"
+          },
+          {
+            "type": "tool_use",
+            "id": "call_a",
+            "name": "lookup",
+            "input": {
+              "city": "上海"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "call_b",
+            "name": "clock",
+            "input": {
+              "zone": "UTC"
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 600,
+          "output_tokens": 200,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 400
+        }
+      },
+      "expected_events": [
+        {
+          "event": "message_start",
+          "data": {
+            "type": "message_start",
+            "message": {
+              "id": "$request_id",
+              "type": "message",
+              "role": "assistant",
+              "model": "sample-alias",
+              "content": [],
+              "stop_reason": null,
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          }
+        },
+        {
+          "event": "content_block_start",
+          "data": {
+            "type": "content_block_start",
+            "index": 0,
+            "content_block": {
+              "type": "text",
+              "text": ""
+            }
+          }
+        },
+        {
+          "event": "content_block_delta",
+          "data": {
+            "type": "content_block_delta",
+            "index": 0,
+            "delta": {
+              "type": "text_delta",
+              "text": "你"
+            }
+          }
+        },
+        {
+          "event": "content_block_start",
+          "data": {
+            "type": "content_block_start",
+            "index": 1,
+            "content_block": {
+              "type": "tool_use",
+              "id": "call_a",
+              "name": "lookup",
+              "input": {}
+            }
+          }
+        },
+        {
+          "event": "content_block_delta",
+          "data": {
+            "type": "content_block_delta",
+            "index": 1,
+            "delta": {
+              "type": "input_json_delta",
+              "partial_json": "{\"city\":"
+            }
+          }
+        },
+        {
+          "event": "content_block_start",
+          "data": {
+            "type": "content_block_start",
+            "index": 2,
+            "content_block": {
+              "type": "tool_use",
+              "id": "call_b",
+              "name": "clock",
+              "input": {}
+            }
+          }
+        },
+        {
+          "event": "content_block_delta",
+          "data": {
+            "type": "content_block_delta",
+            "index": 2,
+            "delta": {
+              "type": "input_json_delta",
+              "partial_json": "{\"zone\":"
+            }
+          }
+        },
+        {
+          "event": "content_block_delta",
+          "data": {
+            "type": "content_block_delta",
+            "index": 0,
+            "delta": {
+              "type": "text_delta",
+              "text": "好"
+            }
+          }
+        },
+        {
+          "event": "content_block_delta",
+          "data": {
+            "type": "content_block_delta",
+            "index": 1,
+            "delta": {
+              "type": "input_json_delta",
+              "partial_json": "\"上海\"}"
+            }
+          }
+        },
+        {
+          "event": "content_block_delta",
+          "data": {
+            "type": "content_block_delta",
+            "index": 2,
+            "delta": {
+              "type": "input_json_delta",
+              "partial_json": "\"UTC\"}"
+            }
+          }
+        },
+        {
+          "event": "content_block_delta",
+          "data": {
+            "type": "content_block_delta",
+            "index": 0,
+            "delta": {
+              "type": "text_delta",
+              "text": "!"
+            }
+          }
+        },
+        {
+          "event": "content_block_stop",
+          "data": {
+            "type": "content_block_stop",
+            "index": 0
+          }
+        },
+        {
+          "event": "content_block_stop",
+          "data": {
+            "type": "content_block_stop",
+            "index": 2
+          }
+        },
+        {
+          "event": "content_block_stop",
+          "data": {
+            "type": "content_block_stop",
+            "index": 1
+          }
+        },
+        {
+          "event": "message_delta",
+          "data": {
+            "type": "message_delta",
+            "delta": {
+              "stop_reason": "tool_use",
+              "stop_sequence": null
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 200,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 400
+            }
+          }
+        },
+        {
+          "event": "message_stop",
+          "data": {
+            "type": "message_stop"
+          }
+        }
+      ]
+    }
+  ]
+}

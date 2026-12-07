@@ -1,0 +1,15 @@
+services:
+  gateway:
+    image: tokenplangate:v1.0.2
+    build:
+      context: ../..
+      dockerfile: deploy/container/Dockerfile
+    ports:
+      - "127.0.0.1:8300:8300"
+    volumes:
+      - state:/data
+    restart: unless-stopped
+    stop_grace_period: 45s
+
+volumes:
+  state:

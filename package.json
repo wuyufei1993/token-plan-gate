@@ -1,0 +1,19 @@
+{
+  "name": "token-plan-gate",
+  "private": true,
+  "workspaces": ["apps/server-web", "apps/desktop", "packages/ui"],
+  "scripts": {
+    "build": "npm run build:web && npm run build:desktop",
+    "build:web": "npm run build -w @token-plan-gate/server-web",
+    "build:desktop": "npm run build -w @token-plan-gate/desktop",
+    "typecheck": "vue-tsc --noEmit",
+    "dev:web": "npm run dev -w @token-plan-gate/server-web",
+    "dev:desktop": "npm run dev -w @token-plan-gate/desktop"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vue-tsc": "^3.0.0"
+  }
+}

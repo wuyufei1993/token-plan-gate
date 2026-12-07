@@ -1,0 +1,12 @@
+{
+  "identifier": "tray-summary",
+  "description": "Read the local usage summary and control the tray panel",
+  "windows": ["tray-summary"],
+  "permissions": [
+    "allow-tray-snapshot",
+    "allow-tray-open-main",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-hide"
+  ]
+}

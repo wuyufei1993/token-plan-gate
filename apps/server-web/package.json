@@ -1,0 +1,7 @@
+{
+  "name": "@token-plan-gate/server-web",
+  "private": true,
+  "type": "module",
+  "scripts": {"dev": "vite", "build": "vite build"},
+  "dependencies": {"vue": "^3.5.0", "@token-plan-gate/ui": "0.1.0"}
+}
