@@ -41,6 +41,17 @@ body {
   padding-block: clamp(12px, 1.7vh, 24px);
 }
 
+.workspace-scroll:has(> .workspace > :is(.requests-list:not([hidden]), .request-detail)) {
+  overflow: hidden;
+}
+
+.workspace-scroll > .workspace:has(> :is(.requests-list:not([hidden]), .request-detail)) {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
 .workspace-scroll .workspace > * + *,
 .workspace-scroll .workspace-stack > * + * {
   margin-top: var(--workspace-gap);
@@ -69,6 +80,26 @@ body {
 
 .usage-workspace .panel > * + * {
   margin-top: 8px;
+}
+
+/*
+ * 一屏模式：把确定高度从 .workspace-scroll 传到首页根节点。
+ * 阈值放到 700px 高，覆盖 1366×768、1280×800 这类常见笔记本视口；
+ * 更矮的窗口才退回页面滚动，避免把图表压得没法看。
+ */
+@media (min-width: 1000px) and (min-height: 700px) {
+  .workspace-scroll > .workspace.usage-workspace {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
+  .workspace-scroll > .workspace.usage-workspace > .web-usage-page {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    margin-top: 0;
+  }
 }
 
 .workspace-scroll .usage-workspace td {

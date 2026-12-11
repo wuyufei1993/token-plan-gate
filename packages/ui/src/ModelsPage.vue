@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { adminClient, errorText, query } from './client'
 import CopyButton from './CopyButton.vue'
 import Inspector from './Inspector.vue'
@@ -27,7 +27,7 @@ interface Reference {
   note?: string
   rates?: RateRule
 }
-const props = defineProps<{ openPrices?: boolean; webCatalog?: boolean; onboarding?: boolean }>()
+const props = defineProps<{ webCatalog?: boolean; onboarding?: boolean }>()
 const mappingLabel = computed(() => props.webCatalog ? '别名' : '映射')
 const api = inject(adminClient)!
 const settings = useSettings<ModelSettings>('models')
@@ -39,8 +39,6 @@ const upstreamHealthy = ref(false)
 const upstreamError = ref('')
 const search = ref('')
 const searchInput = ref<HTMLInputElement>()
-const modelSearchId = useId()
-const catalogSearchId = useId()
 const enabledOnly = ref(false)
 const modelScroll = useTemplateRef<HTMLElement>('modelScroll')
 const inspection = ref('')
@@ -54,14 +52,10 @@ const referenceUnit = ref<number>()
 const referenceDate = ref('')
 const referenceStatus = ref('')
 const aliases = ref<[string, string][]>([])
-const priceSearch = ref('')
-const catalogSearch = ref('')
-const catalog = ref<{ id: string; label?: string; url?: string; note?: string }[]>([])
 const refreshBusy = ref(false)
 const missing = ref<string[]>([])
 const changed = ref(false)
 let onboardingDefaultsPending = props.onboarding === true
-const mode = ref<'models' | 'prices' | 'aliases'>('models')
 const enabledIDs = computed(() => new Set(allowlist.value))
 const upstreamIDs = computed(() => new Set(upstream.value))
 const modelIDs = computed(() => [...new Set([...upstream.value, ...allowlist.value])].sort())
@@ -84,8 +78,6 @@ const visible = computed(() => {
 const canEnableVisible = computed(() => visible.value.some(id => !enabledIDs.value.has(id) && upstreamIDs.value.has(id)))
 const canDisableVisible = computed(() => visible.value.some(id => enabledIDs.value.has(id)))
 const canToggleDraft = computed(() => enabledIDs.value.has(inspection.value) || upstreamIDs.value.has(inspection.value))
-const priceModelIDs = computed(() => [...new Set([...modelIDs.value, ...Object.keys(pricing.value?.models ?? {})])]
-  .filter(id => !id.includes('*') && id.toLowerCase().includes(priceSearch.value.toLowerCase())).sort())
 const initialValue = (value: ModelSettings) => value.allowlist ?? value.allowed ?? value.model_allowlist ?? []
 const savedModels = computed(() => {
   const value = settings.current.value?.value
@@ -100,7 +92,6 @@ const canContinue = computed(() => upstreamHealthy.value && !refreshBusy.value
 defineExpose({ savedModels, canContinue })
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
 let referenceRequest = 0
-watch(() => props.openPrices, value => { mode.value = value ? 'prices' : 'models' }, { immediate: true })
 watch([search, enabledOnly], () => modelScroll.value?.scrollTo({ top: 0 }), { flush: 'post' })
 watch(changed, value => {
   if (value && feedback.value === '已保存') feedback.value = ''
@@ -289,12 +280,10 @@ async function submitModel() {
     }
   }
   inspection.value = ''
-  if (props.webCatalog && mode.value === 'models' && !visible.value.includes(id)) {
+  if (props.webCatalog && !visible.value.includes(id)) {
     void nextTick(() => searchInput.value?.focus())
   }
 }
-
-function selectMode(next: typeof mode.value) { mode.value = next }
 
 function browseAllModels() {
   enabledOnly.value = false
@@ -316,21 +305,9 @@ async function save(list = allowlist.value, aliasEntries = aliases.value, rates 
   return true
 }
 
-async function searchCatalog() {
-  try {
-    const result = await api.request<{ items?: typeof catalog.value }>(query('/admin/price-catalog', { search: catalogSearch.value }))
-    catalog.value = result.items ?? []
-    if (!catalog.value.length) feedback.value = '未找到匹配的参考价'
-  } catch (error) { feedback.value = errorText(error) }
-}
 </script>
 
 <template>
-  <div v-if="webCatalog" class="segmented">
-    <button :aria-pressed="mode === 'models'" @click="selectMode('models')">上游模型</button>
-    <button :aria-pressed="mode === 'aliases'" @click="selectMode('aliases')">别名管理</button>
-    <button :aria-pressed="mode === 'prices'" @click="selectMode('prices')">价格管理</button>
-  </div>
   <p v-if="upstreamError" class="notice" role="status">暂时无法确认上游模型。{{ upstreamError }}</p>
   <section v-if="missing.length" class="panel">
     <p>上游已下架 {{ missing.join('、') }}。移除会一并清理对应{{ mappingLabel }}。</p>
@@ -339,7 +316,7 @@ async function searchCatalog() {
       <button :disabled="busy" @click="missing = []">保留</button>
     </div>
   </section>
-  <div v-if="mode === 'models'" class="panel flush" :class="{ 'model-list list-panel': !webCatalog && !onboarding }">
+  <div class="panel flush" :class="{ 'model-list list-panel': !webCatalog && !onboarding }">
     <div v-if="webCatalog" class="catalog-tools">
       <div class="catalog-toolbar">
         <div class="segmented" role="group" aria-label="模型范围">
@@ -421,44 +398,6 @@ async function searchCatalog() {
       </table>
     </div>
   </div>
-  <section v-else-if="mode === 'aliases'" class="panel form-stack">
-    <div class="section-head"><h2>调用别名</h2><button :disabled="busy" @click="aliases.push(['', '']); changed = true">新增别名</button></div>
-    <div v-for="(entry, index) in aliases" :key="index" class="form-grid">
-      <label>客户端别名<input v-model.trim="entry[0]" :disabled="busy" @input="changed = true" /></label>
-      <label>上游模型<select v-model="entry[1]" :disabled="busy" @change="changed = true"><option value="">请选择</option><option v-for="id in [...new Set([...(webCatalog ? allowlist : modelIDs), entry[1]].filter(Boolean))]" :key="id" :value="id">{{ id }}</option></select></label>
-      <button :disabled="busy" @click="aliases.splice(index, 1); changed = true">移除</button>
-    </div>
-    <p v-if="!aliases.length" class="empty">暂无别名</p>
-  </section>
-  <template v-else-if="webCatalog && pricing">
-    <section class="panel flush" aria-label="模型费率">
-      <div class="table-controls model-search-controls">
-        <label :for="modelSearchId">搜索模型</label>
-        <input :id="modelSearchId" v-model.trim="priceSearch" type="search" placeholder="模型 ID" />
-      </div>
-      <div class="table-scroll"><table><thead><tr><th>模型</th><th>费率</th><th>操作</th></tr></thead><tbody>
-        <tr v-for="id in priceModelIDs" :key="id">
-          <td><CopyButton :value="id" :label="id" button-class="link-button mono model-id-button" :button-title="'复制模型 ID ' + id" /></td>
-          <td>{{ hasRate(id) ? '已设置' : '未设置' }}</td>
-          <td><button class="link-button" :disabled="busy" @click="inspect(id)">编辑配置</button></td>
-        </tr>
-        <tr v-if="!priceModelIDs.length"><td colspan="3" class="empty">没有符合条件的模型</td></tr>
-      </tbody></table></div>
-    </section>
-    <section class="panel">
-      <h2>参考价目录</h2>
-      <form class="search-form model-search-controls" @submit.prevent="searchCatalog">
-        <label :for="catalogSearchId">模型名称</label>
-        <div class="model-search-row">
-          <input :id="catalogSearchId" v-model.trim="catalogSearch" type="search" />
-          <button>查询</button>
-        </div>
-      </form>
-      <ul class="catalog-list">
-        <li v-for="entry in catalog" :key="entry.id"><strong class="mono">{{ entry.id }}</strong><p v-if="entry.note">{{ entry.note }}</p><a v-if="entry.url?.startsWith('https://')" :href="entry.url" target="_blank" rel="noreferrer">{{ entry.label || '价格来源' }}</a></li>
-      </ul>
-    </section>
-  </template>
   <div v-if="webCatalog" class="actions save-bar catalog-save">
     <button class="primary" :disabled="busy || !changed" @click="save()">保存模型配置</button>
     <small v-if="changed && !feedback" role="status">有未保存的更改</small>

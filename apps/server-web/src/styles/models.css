@@ -1,0 +1,419 @@
+/*
+ * 模型目录页（/model-catalog）的 Web 专属视觉覆盖，由 base.css 的令牌驱动。
+ *
+ * 目标：向桌面版「模型」页靠拢——顶部一条紧凑的搜索行、紧贴卡片边框的表格、
+ * 行内开关与元信息、行尾收边的「编辑配置」，以及底部一条收敛的保存条。
+ *
+ * 边界：所有选择器都以 #app 作用域限定，只作用于 Web 控制台。packages/ui 里的
+ * 共享组件模板与样式保持原样，桌面版构建不加载本文件。
+ *
+ * 特异性：ModelsPage 自带 <style scoped>，规则形如 `.catalog-toolbar[data-v-xxx]`
+ * （0,2,0）；base.css 的按钮 / 输入框通用覆盖是 (1,1,1)。本文件凡是需要压过这两类
+ * 规则的地方都写到 (1,2,x) 或以上，因此**不依赖导入顺序**也能胜出。
+ *
+ * 列留白：工具栏、批量操作行、表格单元格共用 --catalog-gutter，表格才能真正“贴”在
+ * 卡片边框上而不出现左右错位。
+ */
+
+#app {
+  /* 目录页专用：表格区横向内边距的唯一来源（仅本文件消费） */
+  --catalog-gutter: 14px;
+}
+
+/* ---------- 顶部工具栏：范围切换 + 搜索行 ---------- */
+
+#app .catalog-tools {
+  border-bottom: 1px solid var(--web-edge);
+}
+
+#app .catalog-tools .catalog-toolbar {
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 10px var(--catalog-gutter);
+}
+
+#app .catalog-toolbar > .segmented {
+  flex: 0 0 auto;
+}
+
+/* 分段按钮 30px + .segmented 的 2px 内边距 = 34px，与搜索框、按钮同高，
+   顶部一行不再有高低锯齿；base.css 的 26px 是给页面级分段控件的。 */
+#app .catalog-toolbar .segmented button {
+  min-height: 30px;
+  padding-inline: 11px;
+}
+
+/* 桌面版搜索行是“输入框吃满、按钮固定宽度” */
+#app .catalog-toolbar .catalog-search {
+  flex: 0 1 440px;
+  gap: 8px;
+}
+
+#app .catalog-toolbar .catalog-search > input {
+  min-height: var(--web-control);
+  font-size: 13px;
+}
+
+#app .catalog-search > input::placeholder {
+  color: color-mix(in srgb, var(--muted) 74%, transparent);
+}
+
+#app .catalog-toolbar .catalog-search > button {
+  flex: 0 0 auto;
+  min-height: var(--web-control);
+}
+
+/* 批量启停行：工具栏下方的动作条，说明小字在左、动作靠右 */
+#app .catalog-tools .catalog-actions {
+  justify-content: flex-end;
+  gap: 6px 14px;
+  padding: 0 var(--catalog-gutter) 10px;
+}
+
+#app .catalog-actions small {
+  margin-inline-end: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* base.css 的 .table-footer button 有 72px 下限，那是给翻页按钮的；
+   这里的批量启停是行内链接，需要按文字宽度收缩 */
+#app .catalog-actions .link-button {
+  min-width: 0;
+  font-size: 12px;
+}
+
+/* ---------- 表格：表头、行高、单元格 ---------- */
+
+/* 12px 正文与桌面版 table 一致；表头再小一档并去饱和。 */
+#app .web-model-table {
+  font-size: 12px;
+}
+
+#app .web-model-table thead th {
+  height: 34px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--panel-alt) 88%, var(--panel));
+  border-bottom: 1px solid var(--web-edge);
+}
+
+#app .web-model-table tbody td {
+  height: 38px;
+  vertical-align: middle;
+}
+
+/* 横向内边距统一走 gutter；组件 scoped 给的是固定 16px，与工具栏对不齐 */
+#app .web-model-table thead th,
+#app .web-model-table tbody td {
+  padding: 6px var(--catalog-gutter);
+}
+
+/* 启用状态列按内容收缩，模型列吃掉剩余宽度 */
+#app .web-model-table thead th:nth-child(2),
+#app .web-model-table tbody td:nth-child(2) {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* 行尾的「编辑配置」贴右收边；:not(.catalog-empty) 避免把跨列空态一起右对齐 */
+#app .web-model-table thead th:last-child,
+#app .web-model-table tbody td:last-child:not(.catalog-empty) {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 模型 ID 本体：桌面版口径的等宽小字，悬停才转链接色 */
+#app .web-model-table .model-id-button {
+  min-height: 22px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#app .web-model-table .model-id-button:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--brand);
+  text-decoration: underline;
+}
+
+/* 元信息（别名 / 费率状态）：11px 灰字，不与模型 ID 抢视线 */
+#app .web-model-table .model-meta {
+  gap: 2px 10px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+#app .web-model-table .model-meta .mono {
+  color: color-mix(in srgb, var(--text) 66%, var(--muted));
+}
+
+/* “上游已下架 / 待上游确认”这类行内告警要能从灰色元信息里跳出来 */
+#app .web-model-table .model-id > small:not(.model-meta) {
+  color: var(--error);
+  font-size: 11px;
+}
+
+/* 空态：跨列居中、留足留白，内部还能放一个「浏览全部模型」的链接 */
+#app .web-model-table tbody td.catalog-empty {
+  padding-block: 26px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  white-space: normal;
+}
+
+#app .web-model-table .catalog-empty > p {
+  margin: 0 0 8px;
+}
+
+/* ---------- 行内开关 ---------- */
+
+/* webCatalog 分支渲染的是原生 checkbox——组件只在非 webCatalog 时才挂 .model-switch。
+   这里让两条分支共用同一套几何与配色：Web 端也得到桌面版的胶囊开关，同时把
+   base.css 的通用 input 内边距挡在开关之外。 */
+#app input.model-switch,
+#app .web-model-table .checkbox > input[type="checkbox"] {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--muted) 52%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--field) 88%, var(--panel-alt));
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+#app input.model-switch::before,
+#app .web-model-table .checkbox > input[type="checkbox"]::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform 120ms ease;
+}
+
+#app input.model-switch:checked,
+#app .web-model-table .checkbox > input[type="checkbox"]:checked {
+  border-color: color-mix(in srgb, var(--brand) 80%, var(--line));
+  background: var(--brand);
+  color: var(--brand-ink);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+#app input.model-switch:checked::before,
+#app .web-model-table .checkbox > input[type="checkbox"]:checked::before {
+  transform: translateX(14px);
+}
+
+#app input.model-switch:disabled,
+#app .web-model-table .checkbox > input[type="checkbox"]:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+/* 开关旁的状态文字：默认灰，启用时整枚转为品牌色 */
+#app .web-model-table label.checkbox {
+  gap: 7px;
+  min-height: 28px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#app .web-model-table label.checkbox.model-enabled {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* 开关始终占一个固定槽位：启用 / 停用的文案宽度不同，若不锁宽会让整列左右跳动 */
+#app .web-model-table label.checkbox > input[type="checkbox"] {
+  flex: 0 0 34px;
+}
+
+/* 高对比度模式下交还原生控件，避免 appearance:none 之后形状与系统色一起丢失 */
+@media (forced-colors: active) {
+  #app input.model-switch,
+  #app .web-model-table .checkbox > input[type="checkbox"] {
+    appearance: auto;
+    flex: 0 0 auto;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+
+  #app input.model-switch::before,
+  #app .web-model-table .checkbox > input[type="checkbox"]::before {
+    display: none;
+  }
+}
+
+/* ---------- 底部保存条 ---------- */
+
+/* 组件把它渲染成 .actions.save-bar.catalog-save，position:sticky/bottom:0 由 .save-bar 提供。
+   做成收边的独立操作卡。背景必须**不透明**：吸底时它会压住表格末尾几行，
+   半透明底色会让模型 ID 从卡片里透出来，看起来像渲染错乱。 */
+#app .actions.catalog-save {
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--web-edge);
+  border-radius: var(--web-radius-sm);
+  background: var(--panel);
+  box-shadow: 0 -8px 20px -14px color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+#app .catalog-save > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#app .catalog-save .actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#app .catalog-save .actions > p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ---------- 价格 / 别名分支的搜索控件 ---------- */
+
+/* .model-search-controls 在 webCatalog 下出现两处：
+   ① 价格管理表格顶部，贴卡片上沿，用工具栏形态；
+   ② 「参考价目录」卡片里的查询表单，跟在 h2 之后，不能加底色和下边框。
+   组件已给出 display:grid / gap，这里只补视觉，不重复声明。 */
+#app .model-search-controls:not(.search-form) {
+  padding: 10px var(--catalog-gutter);
+  border-bottom: 1px solid var(--web-edge);
+  background: var(--panel);
+}
+
+#app .model-search-controls > label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#app .model-search-controls > input[type="search"],
+#app .model-search-row > input[type="search"] {
+  min-height: var(--web-control);
+  font-size: 13px;
+}
+
+#app .model-search-row > button {
+  min-height: var(--web-control);
+}
+
+/* 下面两条对应的类名只在桌面分支渲染，Web 目录页不会出现；写在这里是为了清单
+   完整、也为了组件将来在 Web 复用时不会走样。若追求零死代码可整块删除。 */
+#app .refresh-models {
+  margin-inline-start: auto;
+}
+
+#app .model-id-with-copy {
+  gap: 6px;
+}
+
+/* ---------- 抽屉里的价格 / 别名编辑器 ---------- */
+
+/* 「模型接入」与下面的计费表单之间用柔和分隔线断开，对应桌面版的分组方式 */
+#app .model-access-editor {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--web-edge);
+}
+
+/* 别名一行 = 输入框 + 移除按钮，两者同高才不会在密集表单里错位 */
+#app .form-stack .model-alias-field {
+  align-items: center;
+  gap: 8px;
+}
+
+#app .form-stack .model-alias-field > input {
+  min-height: var(--web-control);
+  font-size: 13px;
+}
+
+#app .form-stack .model-alias-field > button {
+  min-height: var(--web-control);
+  padding-inline: 12px;
+}
+
+/* “元 / 100 万 Token”是单位注记，跟着 h3 走但要退成灰字小一号 */
+#app .rate-unit {
+  margin-inline-start: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* 抽屉底部操作区：吸底 + 上分隔线，滚动时压住表单内容。
+   背景沿用组件给的 var(--panel)（与抽屉同色），不另造色块，避免左右露出色差。 */
+#app .catalog-editor-actions {
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--web-edge);
+}
+
+/* ---------- 窄屏收拢 ---------- */
+
+@media (max-width: 720px) {
+  #app {
+    --catalog-gutter: 12px;
+  }
+
+  #app .catalog-toolbar .catalog-search {
+    flex: 1 1 220px;
+  }
+}
+
+@media (max-width: 560px) {
+  #app {
+    --catalog-gutter: 10px;
+  }
+
+  /* 工具栏在组件里已改为竖排：范围切换与搜索行各占满一行 */
+  #app .catalog-toolbar > .segmented,
+  #app .catalog-toolbar .catalog-search {
+    flex-basis: 100%;
+    width: 100%;
+  }
+
+  #app .catalog-toolbar .segmented button {
+    flex: 1 1 auto;
+  }
+
+  #app .actions.catalog-save {
+    padding: 10px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app input.model-switch::before,
+  #app .web-model-table .checkbox > input[type="checkbox"]::before {
+    transition: none;
+  }
+}

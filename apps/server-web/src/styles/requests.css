@@ -1,0 +1,555 @@
+/*
+ * 请求流水页（/requests）的 Web 专属视觉覆盖，由 base.css 的令牌驱动。
+ *
+ * 目标：向桌面版「活动」页的观感靠拢——紧凑控件、柔和的卡片边界、
+ * 表头浅底、克制的行悬停，以及比 Web 默认更小的字号（正文 12px、注释 11px）。
+ *
+ * 边界：
+ *  - 选择器全部以 #app 作用域限定，桌面版构建不加载本文件。
+ *  - 页面级覆盖统一挂在 .requests-list（RequestsPage 的根节点）下，避免波及模型
+ *    目录、额度同步等同样使用 .panel / .table-footer 的页面。
+ *  - 请求详情（.request-detail）与 .requests-list 是平级节点，故单独以
+ *    #app .request-detail 限定；该组件只有本页使用。
+ *
+ * 加载要求：必须在 base.css 之后引入（见 main.ts），否则 --web-* 令牌未定义，
+ * 依赖它们的圆角、间距与阴影会退化成初始值。
+ */
+
+/* ---------- 页面骨架 ---------- */
+
+#app .requests-list {
+  /* 筛选区留在视口内，只有列表数据区承接纵向滚动。 */
+  --workspace-gap: clamp(10px, 1.3vh, 14px);
+  min-inline-size: 0;
+}
+
+#app .requests-list:not([hidden]) {
+  min-block-size: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 折叠筛选区 ---------- */
+
+#app .requests-list > .filter-panel {
+  padding-block: 12px;
+}
+
+/* summary 当作卡片标题处理：正文色、加粗、带一个可旋转的指示三角。
+   原生 marker 在 display:flex 下会消失，这里主动隐藏并补回几何三角。 */
+#app .requests-list .filter-panel > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 24px;
+  margin-block-end: 12px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -.005em;
+  list-style: none;
+  user-select: none;
+}
+
+#app .requests-list .filter-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+#app .requests-list .filter-panel > summary::before {
+  content: "";
+  flex: none;
+  inline-size: 0;
+  block-size: 0;
+  border-block: 4px solid transparent;
+  border-inline-start: 5px solid currentColor;
+  color: var(--muted);
+  rotate: 0deg;
+  transition: rotate 140ms ease, color 140ms ease;
+}
+
+#app .requests-list .filter-panel[open] > summary::before {
+  rotate: 90deg;
+}
+
+#app .requests-list .filter-panel > summary:hover::before {
+  color: var(--brand);
+}
+
+/* 收起时不留底部间距，卡片退化成一行标题的高度。 */
+#app .requests-list .filter-panel:not([open]) > summary {
+  margin-block-end: 0;
+}
+
+/* 与 summary 的间距只由 summary 自己控制，清掉 base.css 的 .panel > * + * 上边距，
+   避免两条间距叠加后筛选区显得松散。 */
+#app .requests-list .filter-form {
+  gap: 10px;
+  margin-block-start: 0;
+  align-items: end;
+}
+
+/* 字段比 style.css 的 128px 更宽一点，让日期区间之外的三个短字段尽量排进一行。 */
+#app .requests-list .filter-form > label {
+  flex: 1 1 148px;
+}
+
+#app .requests-list .filter-form .actions {
+  flex: none;
+  gap: 8px;
+}
+
+/* DateRangePicker 根节点是 div，拿不到 base.css 里 .filter-form label 的标签样式，
+   这里补回同一层级的“小字灰色标签”。 */
+#app .requests-list .date-range {
+  gap: 5px;
+}
+
+#app .requests-list .date-range > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* 触发器与相邻输入框同高（36px），并清掉 base.css 给所有 button 的 34px 下限，
+   否则按钮比容器矮 4px、文字会偏上。这里只清纵向内边距——横向由各按钮自己定。 */
+#app .requests-list .date-range .range-control {
+  min-block-size: 36px;
+  border-radius: var(--web-radius-sm);
+}
+
+#app .requests-list .date-range .range-control button {
+  min-block-size: 0;
+  padding-block: 0;
+  border-radius: 0;
+}
+
+#app .requests-list .date-range .range-trigger {
+  padding-inline: 10px;
+  font-size: 12px;
+}
+
+#app .requests-list .date-range .range-clear {
+  inline-size: 34px;
+  padding-inline: 0;
+  font-size: 18px;
+}
+
+/* ---------- 列表容器 ---------- */
+
+/* .panel.flush 已经把内边距清零并裁剪圆角；这条是为了清掉基座给 .panel 里
+   所有相邻兄弟加的 12px 上边距——否则表格与分页条之间会多出一条缝。 */
+#app .requests-list > .list-panel > * + * {
+  margin-block-start: 0;
+}
+
+#app .requests-list > .list-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+#app .requests-list .list-scroll {
+  flex: 1 1 auto;
+  min-block-size: 90px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+#app .requests-list .request-table {
+  font-size: 12px;
+}
+
+#app .requests-list .request-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  box-shadow: 0 1px var(--line);
+  block-size: 36px;
+  padding-block: 6px;
+  background: color-mix(in srgb, var(--panel-alt) 88%, var(--panel));
+  border-block-end: 1px solid var(--web-edge);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+
+#app .requests-list .request-table th:first-child,
+#app .requests-list .request-table td:first-child {
+  padding-inline-start: 16px;
+}
+
+/* 操作列的表头与内容都靠右，否则按钮右对齐、表头却左对齐，两者错位。 */
+#app .requests-list .request-table th:last-child,
+#app .requests-list .request-table td:last-child {
+  padding-inline-end: 16px;
+  text-align: right;
+}
+
+#app .requests-list .request-table tbody td {
+  block-size: 44px;
+  padding-block: 7px;
+  border-block-end-color: color-mix(in srgb, var(--line) 62%, transparent);
+  vertical-align: middle;
+}
+
+/* style.css 把模型列设为 max-width: 32ch + 强制换行。视口收窄时 9 列互相挤压，
+   该列会被压到一两个字符宽、逐字换行。给一个下限并允许表格横向滚动（.table-scroll
+   本就是 overflow-x: auto），与桌面版 .list-panel 里 18ch 的处理一致。 */
+#app .requests-list .request-table td:nth-child(2) {
+  min-inline-size: 16ch;
+  overflow-wrap: break-word;
+}
+
+#app .requests-list .request-table tbody tr:hover {
+  background: color-mix(in srgb, var(--panel-alt) 85%, var(--panel));
+}
+
+/* 副行信息（总计耗时、HTTP 状态码）压到 11px，与主值拉开半档。 */
+#app .requests-list .request-table td small {
+  margin-block-start: 1px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: .01em;
+}
+
+/* ---------- Token 令牌展示 ---------- */
+
+/* 两行结构（输入/输出 · 缓存）本身比单行高，收紧行距与间距让整列贴合行高。 */
+#app .requests-list .request-tokens {
+  gap: 1px;
+  font-size: 12px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .requests-list .request-tokens .token-io {
+  gap: 9px;
+}
+
+#app .requests-list .request-tokens .token-count {
+  gap: 3px;
+}
+
+/* 箭头原本 18px，会把首行撑到 20px 以上；降到 15px 仍保留方向提示。 */
+#app .requests-list .request-tokens .token-input-arrow,
+#app .requests-list .request-tokens .token-output-arrow {
+  font-size: 15px;
+  line-height: 1;
+}
+
+#app .requests-list .request-tokens .token-cache svg {
+  inline-size: 12px;
+  block-size: 12px;
+  opacity: .85;
+}
+
+/* ---------- 状态与操作列 ---------- */
+
+/* 失败/成功做成浅底小胶囊，与桌面版详情头里的 .detail-state 同一种语言。 */
+#app .requests-list .request-table .state {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 20px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--error-bg) 82%, transparent);
+  color: var(--error);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+
+#app .requests-list .request-table .state.success {
+  background: color-mix(in srgb, var(--success-bg) 84%, transparent);
+  color: var(--success);
+}
+
+/* base.css 把 .link-button 定为 26px、无内边距；操作列里给一点内边距与悬停底色，
+   让“详情”成为可点击的行内动作而不是裸文字。 */
+#app .requests-list .request-table td:last-child .link-button {
+  min-block-size: 24px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+#app .requests-list .request-table td:last-child .link-button:hover:not(:disabled) {
+  background: var(--hero);
+  border-color: transparent;
+  color: var(--brand);
+  text-decoration: none;
+}
+
+/* ---------- 分页条 ---------- */
+
+#app .requests-list .table-footer {
+  min-block-size: 44px;
+  padding: 8px 16px;
+  border-block-start: 1px solid var(--web-edge);
+  background: color-mix(in srgb, var(--panel-alt) 48%, var(--panel));
+}
+
+#app .requests-list .table-footer small {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .01em;
+}
+
+#app .requests-list .table-footer button {
+  min-block-size: 28px;
+  padding-block: 2px;
+  padding-inline: 12px;
+  font-size: 12px;
+}
+
+/* ---------- 请求详情（inspector） ---------- */
+
+#app .request-detail .detail-back {
+  min-block-size: 28px;
+  margin-block-end: 10px;
+  padding-inline: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+#app .request-detail .detail-back:hover:not(:disabled) {
+  background: var(--panel-alt);
+  border-color: transparent;
+  color: var(--brand);
+}
+
+#app .request-detail .detail-heading {
+  padding: var(--detail-pad);
+  border-color: var(--web-edge);
+  border-radius: var(--web-radius) var(--web-radius) 0 0;
+}
+
+#app .request-detail .detail-heading h1 {
+  font-size: 21px;
+  letter-spacing: -.02em;
+}
+
+#app .request-detail .detail-identity {
+  gap: 5px 8px;
+  margin-block-start: 10px;
+}
+
+#app .request-detail .detail-identity strong {
+  font-size: 13px;
+}
+
+#app .request-detail .detail-state,
+#app .request-detail .detail-http {
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+
+#app .request-detail .detail-state {
+  font-weight: 600;
+}
+
+#app .request-detail .detail-metadata {
+  gap: 10px 24px;
+  margin-block-start: 12px;
+}
+
+#app .request-detail .detail-metadata dt {
+  font-size: 11px;
+}
+
+#app .request-detail .detail-metadata dd {
+  gap: 4px 8px;
+  font-size: 12px;
+}
+
+#app .request-detail .detail-tabs {
+  gap: 2px;
+  border-color: var(--web-edge);
+}
+
+/* 标签页是下划线式，不用基座给普通按钮的圆角形态。 */
+#app .request-detail .detail-tabs button {
+  min-block-size: 36px;
+  padding-inline: 12px;
+  border-radius: 0;
+  font-size: 12px;
+}
+
+#app .request-detail .detail-tabs button:hover:not([aria-pressed="true"]):not(:disabled) {
+  background: color-mix(in srgb, var(--panel-alt) 70%, transparent);
+  border-color: transparent;
+  color: var(--brand);
+}
+
+#app .request-detail .detail-content {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  gap: clamp(14px, 2.2vw, 20px);
+  border-color: var(--web-edge);
+}
+
+#app .request-detail {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  block-size: 100%;
+}
+
+#app .request-detail .detail-section {
+  gap: 8px;
+}
+
+#app .request-detail .detail-section h2 {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -.005em;
+}
+
+/* 指标块：浅一档的底 + 细边框，层次靠边界而不是重色。 */
+#app .request-detail .detail-metrics {
+  gap: 8px;
+}
+
+#app .request-detail .detail-metrics > div {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, var(--panel));
+  border-radius: var(--web-radius-sm);
+  background: color-mix(in srgb, var(--panel-alt) 68%, var(--panel));
+}
+
+#app .request-detail .detail-metrics dt {
+  font-size: 11px;
+}
+
+#app .request-detail .detail-metrics dd {
+  margin-block-start: 4px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+#app .request-detail .call-facts dd {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#app .request-detail .detail-usage {
+  font-size: 12px;
+}
+
+#app .request-detail .detail-usage thead th {
+  block-size: 32px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+#app .request-detail .detail-usage tbody :is(td, th) {
+  block-size: 34px;
+  padding-block: 6px;
+}
+
+#app .request-detail .detail-usage tbody th {
+  /* 行首标签是行内表头而非列头，去掉表头底色，避免看起来多出一行表头。 */
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#app .request-detail .detail-usage td {
+  font-size: 12px;
+}
+
+#app .request-detail .detail-start-line,
+#app .request-detail .detail-missing {
+  padding: 9px 12px;
+  border-color: var(--web-edge);
+  border-radius: var(--web-radius-sm);
+  background: color-mix(in srgb, var(--panel-alt) 55%, var(--panel));
+  font-size: 12px;
+}
+
+#app .request-detail .detail-section pre {
+  padding: 12px 14px;
+  border-color: var(--web-edge);
+  font-size: 12px;
+  line-height: 1.55;
+  max-block-size: none;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ---------- 空态与错误 ---------- */
+
+/* 表格内的空态是跨 9 列的 <td colspan>，需要单独收边：
+   - style.css 的 `td, th { white-space: nowrap }` 会把它撑出横向滚动，恢复正常换行；
+   - 它同时命中上面的 `td:last-child`，必须显式改回居中，否则文字被推向右边缘。
+   用 .request-table td.empty 双类叠加提高特异性，避免依赖书写顺序。 */
+#app .requests-list .request-table td.empty,
+#app .requests-list .request-table td.empty:last-child {
+  block-size: auto;
+  padding: 44px 16px;
+  border-block-end: 0;
+  border-radius: 0;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: .01em;
+  text-align: center;
+  white-space: normal;
+}
+
+/* 页面级错误条：整行浅底，间距比 base.css 的 8px 更松一点。 */
+#app .requests-list > .error,
+#app .request-detail > .error {
+  padding: 10px 14px;
+  border-color: color-mix(in srgb, var(--error) 26%, transparent);
+  background: color-mix(in srgb, var(--error-bg) 92%, transparent);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+#app .request-detail > .muted {
+  padding-block: 8px;
+  font-size: 12px;
+}
+
+/* ---------- 窄屏收拢 ---------- */
+
+@media (max-width: 640px) {
+  #app .requests-list .filter-form > label {
+    flex: 1 1 140px;
+  }
+
+  #app .requests-list .filter-form .actions {
+    flex: 1 1 100%;
+  }
+
+  #app .requests-list .filter-form .actions button {
+    flex: 1 1 auto;
+  }
+
+  #app .requests-list .table-footer {
+    padding-inline: 12px;
+  }
+
+  #app .requests-list .request-table th:first-child,
+  #app .requests-list .request-table td:first-child {
+    padding-inline-start: 12px;
+  }
+
+  #app .requests-list .request-table th:last-child,
+  #app .requests-list .request-table td:last-child {
+    padding-inline-end: 12px;
+  }
+}

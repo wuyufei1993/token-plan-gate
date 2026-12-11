@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/shopspring/decimal"
 	_ "modernc.org/sqlite"
@@ -161,24 +162,167 @@ func redact(headers http.Header) [][2]string {
 	return result
 }
 
+func partSize(part map[string]any) int {
+	data, err := json.Marshal(part)
+	if err != nil {
+		return 0
+	}
+	return len(data)
+}
+
+// fitPrefix 把 text 的最长可行前缀写进 part[key]，使整个 part 不超过 ceiling 字节。
+// 返回实际保留的前缀；前缀为空时把该字段置为 null。
+//
+// 前缀必须停在 rune 边界上：截断在字符内部会产生非法 UTF-8，编码时被替换成 U+FFFD，
+// 既让用户看到乱码，也破坏 partSize 随长度的单调性。放不下任何完整字符时宁可不放。
+func fitPrefix(part map[string]any, key, text string, ceiling int) string {
+	part[key] = ""
+	if partSize(part) > ceiling {
+		part[key] = nil
+		return ""
+	}
+	part[key] = text
+	if partSize(part) <= ceiling {
+		return text
+	}
+	low, high := 0, len(text)
+	for low < high {
+		mid := low + (high-low+1)/2
+		// 回退到最近的 rune 起点。mid 落在末尾时 text[:mid] 本就是完整前缀。
+		for mid > 0 && mid < len(text) && !utf8.RuneStart(text[mid]) {
+			mid--
+		}
+		if mid <= low {
+			// 对齐后无法前进，说明 low 之后紧邻的字符放不下。
+			break
+		}
+		part[key] = text[:mid]
+		if partSize(part) <= ceiling {
+			low = mid
+		} else {
+			high = mid - 1
+		}
+	}
+	// 二分的 rune 回退会跳过部分可达位置，可能停在非最优点。按 rune 逐字推进到
+	// 放不下为止以补齐：每次裁剪最多多出前缀长度的 rune 数次序列化，而裁剪只发生在
+	// 超限时，且实际只多测到「剩余空间用完」为止，通常只有个位次数。
+	for low < len(text) {
+		_, size := utf8.DecodeRuneInString(text[low:])
+		if size <= 0 || low+size > len(text) {
+			break
+		}
+		part[key] = text[:low+size]
+		if partSize(part) > ceiling {
+			break
+		}
+		low += size
+	}
+	if low == 0 || !utf8.ValidString(text[:low]) {
+		part[key] = nil
+		return ""
+	}
+	part[key] = text[:low]
+	return text[:low]
+}
+
+// limitPart 把详情的单侧压进 limit 字节。
+//
+// 采集阶段按原始字节计数，这里按 JSON 序列化后的大小计量。两个口径并不等价：
+// encoding/json 会转义换行和引号，并对 <、>、& 做 HTML 安全转义（单个字符最多膨胀到
+// 6 字节）。带工具定义、JSON Schema 或代码的正文因此常在序列化后明显大于原始体积。
+//
+// 所以序列化超限不能直接理解为「正文太大」而整体置空——那会让用户连前缀都拿不到，
+// 只看到「未采集」。这里改为保留最长可行前缀。
+//
+// 截断标记取并集：采集层已截断过，或本层又裁掉了内容。两者都不会漏报或误报。
 func limitPart(part map[string]any, limit int) {
-	data, _ := json.Marshal(part)
-	if len(data) <= limit {
+	if limit <= 0 || partSize(part) <= limit {
 		return
 	}
-	part["body"] = nil
-	part["truncated"] = true
-	data, _ = json.Marshal(part)
-	if len(data) <= limit {
+	body, hasBody := part["body"]
+	sse, hasSSE := part["sse"]
+	bodyText, bodyTextual := body.(string)
+	sseText, sseTextual := sse.(string)
+	upstreamBodyCut, _ := part["truncated"].(bool)
+	upstreamSSECut, _ := part["sse_truncated"].(bool)
+
+	// 量出正文与流式原文之外的固定开销。键不存在时不要凭空创建。
+	if hasBody {
+		part["body"] = nil
+	}
+	if hasSSE {
+		part["sse"] = nil
+	}
+	if base := partSize(part); base > limit {
+		if hasBody {
+			part["truncated"] = true
+		}
+		if hasSSE {
+			part["sse_truncated"] = true
+		}
+		if _, hasHeaders := part["headers"]; hasHeaders && partSize(part) > limit {
+			part["headers"] = nil
+		}
 		return
 	}
-	part["headers"] = nil
-	data, _ = json.Marshal(part)
-	if len(data) <= limit {
-		return
+
+	// 只有非空字符串才可前缀裁剪；空串与结构化内容不参与。
+	bodyTrimmable := hasBody && bodyTextual && bodyText != ""
+	sseTrimmable := hasSSE && sseTextual && sseText != ""
+
+	// 按 false 占位来拟合。JSON 里 "false" 比 "true" 多 1 字节，所以此刻的
+	// part 是标记可能的最大体积；拟合完成后再按真实结果改写成 true 只会变小。
+	if hasBody {
+		part["truncated"] = false
 	}
-	if part["sse"] != nil {
+	if hasSSE {
+		part["sse_truncated"] = false
+	}
+	base := partSize(part)
+
+	// 正文优先完整放入：流式响应摘要是结构化短文本，被拦腰截断后基本失去阅读价值。
+	// 与流式原文共存时给它留出额度，避免正文把 SSE 挤空。
+	bodyCeiling := limit
+	if bodyTrimmable && sseTrimmable {
+		if reserve := limit / 8; limit-reserve > base {
+			bodyCeiling = limit - reserve
+		}
+	}
+
+	bodyCut := false
+	if hasBody {
+		part["body"] = body
+		if bodyTrimmable {
+			bodyCut = len(fitPrefix(part, "body", bodyText, bodyCeiling)) < len(bodyText)
+		}
+	}
+	sseCut := false
+	if hasSSE {
+		part["sse"] = sse
+		if sseTrimmable {
+			// 流式原文使用正文裁剪后剩余的额度。
+			sseCut = len(fitPrefix(part, "sse", sseText, limit)) < len(sseText)
+		}
+	}
+
+	// 写入真实标记。被裁过或采集层已裁 → true；此时体积只会缩小，不会超限。
+	if hasBody && (bodyCut || upstreamBodyCut) {
+		part["truncated"] = true
+	}
+	if hasSSE && (sseCut || upstreamSSECut) {
+		part["sse_truncated"] = true
+	}
+
+	// 结构化内容无法按前缀裁剪，必要时整体丢弃，保证落库结果不超限。
+	if partSize(part) > limit && hasBody && part["body"] != nil {
+		part["body"], part["truncated"] = nil, true
+	}
+	if partSize(part) > limit && hasSSE && part["sse"] != nil {
 		part["sse"], part["sse_truncated"] = nil, true
+	}
+	// 头部是最后可以放弃的固定开销，仅在它确实存在时才清空。
+	if _, hasHeaders := part["headers"]; hasHeaders && partSize(part) > limit {
+		part["headers"] = nil
 	}
 }
 

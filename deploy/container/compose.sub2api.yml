@@ -10,6 +10,7 @@ services:
     command: ["serve", "--data", "/data"]
     volumes:
       - state:/data
+      - /etc/localtime:/etc/localtime:ro
     restart: unless-stopped
     stop_grace_period: 45s
 

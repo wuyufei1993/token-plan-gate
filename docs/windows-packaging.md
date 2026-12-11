@@ -10,6 +10,12 @@ TokenPlanGate 的 Rust/Tauri 桌面版使用 Windows x64 NSIS 安装包。安装
 
 保留应用标识 `com.tokenplangate.desktop` 和当前用户安装模式。语言由 Tauri 配置中的 `languages: ["SimpChinese"]` 指定。升级跳过选择页的逻辑在 [installer.nsi](../apps/desktop/src-tauri/windows/installer.nsi) 的 `PageUpgradeOrReinstall` 中。升级 Tauri CLI 时用新版本构建一次并复测该页面。
 
+### 开机启动
+
+桌面版以当前用户安装模式发布，开机启动只登记到 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `TokenPlanGate` 值，实现见 [startup.rs](../apps/desktop/src-tauri/src/startup.rs)。不要改回写 `HKLM`：普通权限的用户无法删除系统级登录项，应用会在「设置」里表现为关不掉且没有报错。
+
+历史版本以管理员身份运行过时会留下 `HKLM` 条目。当前进程若具备管理员权限，启动时会清理它；普通权限下删不掉，会在「设置 → 启动行为」提示用户以管理员身份运行一次。清理不会在 `HKCU` 重新登记，用户若仍要开机启动，需要自行在设置页重新开启。卸载程序在 [hooks.nsh](../apps/desktop/src-tauri/windows/hooks.nsh) 中同时清理两处的 `Run` 和 `StartupApproved\Run` 值。改动这块后，用普通权限和管理员权限各跑一次开启、关闭，并确认任务管理器「启动应用」里没有残留条目。
+
 ## 2. 检查并打包
 
 ```powershell

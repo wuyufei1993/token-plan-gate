@@ -57,10 +57,19 @@ pub(crate) struct Settings {
     #[serde(default)]
     pub(crate) peak_defaults_initialized: bool,
     #[serde(default)]
+    pub(crate) capture_default_applied: bool,
+    #[serde(default)]
     pub(crate) onboarding_pending: bool,
     pub(crate) run_on_open: bool,
     pub(crate) revisions: BTreeMap<String, String>,
 }
+
+/// 单次采集默认额度。带工具定义的 agent 请求正文常在 100 KiB 以上，
+/// 旧的 256 KiB 总量（正文与响应各 128 KiB）经常刚好卡在边界上，导致详情几乎不可用。
+pub(crate) const DEFAULT_CAPTURE_BYTES: usize = 1024 * 1024;
+
+/// 上一版默认值，仅用于识别尚未调整过该设置的存量配置。
+pub(crate) const LEGACY_CAPTURE_BYTES: usize = 256 * 1024;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -77,7 +86,7 @@ impl Default for Settings {
             },
             models: Models::default(),
             retention: Retention {
-                capture_max_bytes: 256 * 1024,
+                capture_max_bytes: DEFAULT_CAPTURE_BYTES,
                 body_days: 14,
                 body_max_bytes: 256 * 1024 * 1024,
                 metadata_days: 90,
@@ -90,6 +99,7 @@ impl Default for Settings {
             },
             pricing: pricing::initial(),
             peak_defaults_initialized: true,
+            capture_default_applied: true,
             onboarding_pending: true,
             run_on_open: false,
             revisions: BTreeMap::new(),

@@ -1,25 +1,11 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { adminClient, errorText, money, query, timeLabel, type Settings } from '@token-plan-gate/ui/client'
+import { adminClient, errorText, money, query, timeLabel } from '@token-plan-gate/ui/client'
 import SettingsNotice from '@token-plan-gate/ui/SettingsNotice.vue'
 import { useSettings } from '@token-plan-gate/ui/useSettings'
+import type { SyncDocument, SyncSettings } from './sync'
 
-interface SyncSettings {
-  base_url: string
-  api_key?: string
-  key_set?: boolean
-  account_id: number | null
-  account_name?: string
-  monthly_yuan: number
-  usd_cny: number
-  calibrate_at: string
-  enabled: boolean
-  action?: 'connect' | 'confirm_reset'
-  reset_cycle?: number
-}
 interface Account { id: number; name: string; platform?: string; status?: string }
-interface Quota { used_usd?: number; limit_usd?: number; remaining_yuan?: number; remaining_cny?: number; updated_at?: number | string }
-type Status = { ok?: boolean; stale?: boolean; error?: string; pending_reset?: { cycle_start: number; before: Record<string, string> }; last_calibration?: string | number; next_calibration?: string | number; last_reset?: string | number; next_reset?: string | number; quota?: Quota }
 const api = inject(adminClient)!
 const settings = useSettings<SyncSettings>('sub2api')
 const { busy, feedback, conflict, latest } = settings
@@ -30,9 +16,10 @@ const search = ref('')
 const accountError = ref('')
 const pages = ref(1)
 const page = ref(1)
-const status = ref<Status>()
+const sync = ref<SyncDocument>()
 const confirm = ref(false)
-const timezone = ref<string>()
+const status = computed(() => sync.value?.status)
+const times = computed(() => sync.value?.times)
 const quota = computed(() => status.value?.quota)
 const connected = computed(() => settings.current.value?.value.key_set)
 let timer: number | undefined
@@ -50,9 +37,7 @@ async function load() {
 async function refreshStatus() {
   if (document.hidden) return
   try {
-    const data = await api.request<Settings<SyncSettings> & { status?: Status; timezone?: string }>('/admin/settings/sub2api')
-    status.value = data.status
-    timezone.value = data.timezone
+    sync.value = await api.request<SyncDocument>('/admin/settings/sub2api')
   } catch (error) { accountError.value = errorText(error) }
 }
 
@@ -97,13 +82,6 @@ async function confirmReset() {
   }
 }
 
-function timestamp(value: string | number | undefined) {
-  if (typeof value !== 'number') return timeLabel(value)
-  const date = new Date(value * (value >= 1e12 ? 1 : 1000))
-  try {
-    return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'medium', timeZone: timezone.value }).format(date)
-  } catch { return date.toISOString().slice(0, 19).replace('T', ' ') }
-}
 function usd(value: number | undefined) { return value == null ? '—' : '$' + Number(value).toFixed(2) }
 
 onMounted(() => {
@@ -158,9 +136,9 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <dl v-if="status" class="facts-grid">
       <div><dt>账号原生已用 / 上限</dt><dd>{{ usd(quota?.used_usd) }} / {{ usd(quota?.limit_usd) }}</dd></div>
       <div><dt>折合剩余（人民币）</dt><dd>{{ money(quota?.remaining_cny ?? quota?.remaining_yuan) }}</dd></div>
-      <div><dt>{{ status.stale || status.ok === false ? '上次成功快照（已过期）' : '额度更新时间' }}</dt><dd>{{ timestamp(quota?.updated_at) }}</dd></div>
-      <div><dt>上次 / 下次校准</dt><dd>{{ timestamp(status.last_calibration) }} / {{ timestamp(status.next_calibration) }}</dd></div>
-      <div><dt>上次 / 下次重置</dt><dd>{{ timestamp(status.last_reset) }} / {{ timestamp(status.next_reset) }}</dd></div>
+      <div><dt>{{ status.stale || status.ok === false ? '上次成功快照（已过期）' : '额度更新时间' }}</dt><dd>{{ timeLabel(times?.quota_updated_at) }}</dd></div>
+      <div><dt>上次 / 下次校准</dt><dd>{{ timeLabel(times?.last_calibration) }} / {{ timeLabel(times?.next_calibration) }}</dd></div>
+      <div><dt>上次 / 下次重置</dt><dd>{{ timeLabel(times?.last_reset) }} / {{ timeLabel(times?.next_reset) }}</dd></div>
     </dl>
   </section>
 </template>

@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, inject, nextTick, ref, useId } from 'vue'
+import { adminClient, errorText } from './client'
 import type { Filters } from './requests'
 
 const props = defineProps<{ start: string; end: string }>()
 const emit = defineEmits<{ change: [range: Pick<Filters, 'start_date' | 'end_date'>] }>()
 const id = useId()
+const api = inject(adminClient)!
 const dialog = ref<HTMLDialogElement>()
 const trigger = ref<HTMLButtonElement>()
+const opening = ref(false)
+const clockError = ref('')
 const start = ref('')
 const end = ref('')
 const pickingEnd = ref(false)
@@ -16,12 +20,6 @@ const focusedDay = ref('')
 const weekdays = ['一', '二', '三', '四', '五', '六', '日']
 const dayLabel = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'full', timeZone: 'UTC' })
 const monthLabel = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', timeZone: 'UTC' })
-
-function localToday() {
-  const date = new Date()
-  const pad = (part: number) => String(part).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
 
 // Use UTC for calendar arithmetic while keeping filter values as wall dates.
 function asDate(day: string) {
@@ -64,7 +62,17 @@ function focusDay() {
 }
 
 async function open() {
-  today.value = localToday()
+  opening.value = true
+  clockError.value = ''
+  try {
+    const { now } = await api.request<{ now: string }>('/admin/clock')
+    today.value = now.slice(0, 10)
+  } catch (error) {
+    clockError.value = errorText(error)
+    return
+  } finally {
+    opening.value = false
+  }
   start.value = props.start
   end.value = props.end
   const initial = [props.start, props.end].map(asDate).find(supported)
@@ -128,12 +136,13 @@ function clear() {
     <span :id="id + '-label'">日期区间</span>
     <div class="range-control">
       <button ref="trigger" type="button" class="range-trigger" aria-haspopup="dialog"
-        :aria-labelledby="id + '-label ' + id + '-value'" @click="open">
+        :aria-labelledby="id + '-label ' + id + '-value'" :aria-busy="opening" :disabled="opening" @click="open">
         <i class="calendar-icon" aria-hidden="true"></i>
         <span :id="id + '-value'" :class="{ muted: !props.start && !props.end }">{{ valueLabel }}</span>
       </button>
       <button v-if="props.start || props.end" type="button" class="range-clear" aria-label="清除日期区间" @click="clear">×</button>
     </div>
+    <small v-if="clockError" class="error" role="alert">无法读取系统日期：{{ clockError }}</small>
     <Teleport to="body">
       <dialog ref="dialog" class="date-picker" :aria-labelledby="id + '-title'" @click.self="dialog?.close()">
         <div v-if="today" class="picker-form">

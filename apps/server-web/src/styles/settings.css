@@ -1,0 +1,382 @@
+/*
+ * 网关设置页（/settings）的 Web 专属视觉覆盖，由 base.css 的令牌驱动。
+ *
+ * 目标：向桌面版设置页靠拢——纵向堆叠的独立卡片、每张卡片一个 h2 标题、表单字段紧凑、
+ * 标签小字灰色、按钮主次分明，标签栏收敛成内嵌分段控件。
+ *
+ * 边界：所有选择器都以 #app 作用域限定，只作用于 Web 控制台。packages/ui 里的共享
+ * 组件模板与样式保持原样，桌面版构建不加载本文件。
+ *
+ * 加载位置：必须在 base.css 与 workspace.css 之后引入（见 main.ts）。对 .settings-tabs
+ * 的覆盖都带 #app 前缀，特异性高于 workspace.css 里的裸类选择器，因此即使顺序被改动
+ * 也不会被压掉。
+ */
+
+/* ---------- 页面骨架 ---------- */
+
+#app .settings-workspace {
+  /* 表单间距固定 12px（与桌面版 .form-stack 一致），卡片堆叠间距随视口微调。 */
+  --web-gap: 12px;
+  --workspace-gap: clamp(12px, 1.6vh, 16px);
+  max-width: 1040px;
+}
+
+/* ---------- 顶部标签栏：对齐 base.css 的 .segmented 内嵌语言 ---------- */
+
+#app .settings-workspace .settings-tabs {
+  display: flex;
+  /* 用 max-content 固定成一行胶囊：fit-content 与 flex-wrap 组合会在临界宽度
+     把最后一个标签单独挤到下一行，视觉上像是标签栏断成了两半。
+     空间不足时改为横向滚动，保持单行语义。 */
+  width: max-content;
+  max-width: 100%;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 3px;
+  overflow-x: auto;
+  overflow-y: visible;
+  border: 1px solid color-mix(in srgb, var(--line) 62%, var(--panel));
+  border-radius: var(--web-radius-sm);
+  background: var(--panel-alt);
+  scrollbar-width: none;
+}
+
+#app .settings-workspace .settings-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+#app .settings-workspace > .settings-tabs {
+  margin-bottom: 2px;
+}
+
+#app .settings-workspace .settings-tabs button {
+  min-height: 26px;
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#app .settings-workspace .settings-tabs button:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--panel) 46%, transparent);
+  color: var(--text);
+}
+
+#app .settings-workspace .settings-tabs button[aria-selected="true"] {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 650;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+#app .settings-workspace .settings-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---------- 卡片标题与表单 ---------- */
+
+#app .settings-workspace .panel > .form-stack > h2,
+#app .settings-workspace .panel > .section-head h2 {
+  font-weight: 650;
+  letter-spacing: -.015em;
+}
+
+/* 控件字号比标签大一档，维持 12px 标签 / 13px 内容的层次 */
+#app .settings-workspace .form-stack label > input,
+#app .settings-workspace .form-stack label > select,
+#app .settings-workspace .form-stack label > textarea,
+#app .settings-workspace .search-form label > input {
+  font-size: 13px;
+}
+
+/* 复选/单选项是动作描述而不是字段标签，用正文色，不受“灰色标签”影响 */
+#app .settings-workspace label.checkbox {
+  gap: 7px;
+  min-height: 24px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#app .settings-workspace .form-stack small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+/* JSON 这类结构化输入按桌面版用等宽排版。选择器需压过 base.css 的
+   #app .form-stack label > textarea，否则字号回落到 13px。 */
+#app .settings-workspace .form-stack label > textarea {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/* 卡片内的说明段落：小字灰色，关键数值回到正文色 */
+#app .settings-workspace .form-stack > p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+#app .settings-workspace .form-stack > p strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
+/* ---------- 操作区 ---------- */
+
+#app .settings-workspace .actions {
+  gap: 8px;
+}
+
+#app .settings-workspace .actions > p,
+#app .settings-workspace .actions > span[role="status"] {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+#app .settings-workspace .search-form button {
+  min-height: 36px;
+}
+
+/* ---------- 上游高级配置 ---------- */
+
+/* Web 端组件把 .upstream-advanced 渲染成常显的 <div>（桌面端才是 <details>），
+   所以这里把它做成一个带底色的分组块，并补回桌面版 <summary> 提供的层级标题。 */
+#app .settings-workspace div.upstream-advanced {
+  padding: 12px 14px 14px;
+  border: 1px solid color-mix(in srgb, var(--line) 58%, var(--panel));
+  border-radius: var(--web-radius-sm);
+  background: color-mix(in srgb, var(--panel-alt) 62%, var(--panel));
+}
+
+#app .settings-workspace div.upstream-advanced::before {
+  content: "高级配置";
+  display: block;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+/* ---------- 客户端接入：信息行做成独立气泡 ---------- */
+
+#app .settings-workspace .copy-row {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, var(--panel));
+  border-radius: var(--web-radius-sm);
+  background: color-mix(in srgb, var(--panel-alt) 62%, var(--panel));
+}
+
+#app .settings-workspace .copy-row > span:first-child {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#app .settings-workspace .copy-row code {
+  color: var(--text);
+  font-size: 12px;
+}
+
+#app .settings-workspace .copy-row .actions {
+  flex-wrap: nowrap;
+  gap: 3px;
+}
+
+#app .settings-workspace .copy-row button {
+  min-height: 26px;
+  padding: 2px 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+#app .settings-workspace .copy-row button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--hero);
+  color: var(--brand);
+}
+
+#app .settings-workspace .copy-row .copy-action > .muted {
+  font-size: 11px;
+}
+
+/* 帮助按钮是 26px 的圆形图标按钮，保持组件原始尺寸与圆形形态。 */
+#app .settings-workspace .integration-help-trigger {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  font-size: 13px;
+}
+
+#app .settings-workspace .section-head .integration-help-trigger {
+  border-radius: 50%;
+}
+
+#app .settings-workspace .reset-dialog {
+  border: 1px solid var(--web-edge);
+  border-radius: var(--web-radius);
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+#app .settings-workspace .reset-dialog h2 {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+#app .settings-workspace .reset-dialog p {
+  margin: 10px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+#app .settings-workspace .reset-dialog .actions {
+  justify-content: flex-end;
+}
+
+/* ---------- 额度同步（SyncPage） ---------- */
+
+#app .settings-workspace .search-form {
+  margin: 0;
+  gap: 8px;
+}
+
+#app .settings-workspace .search-form label {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+#app .settings-workspace table {
+  font-size: 12px;
+}
+
+#app .settings-workspace .table-footer {
+  gap: 6px;
+  padding: 10px 0 0;
+}
+
+/* 每格至少 260px，在设置页的内容宽度下自然收成 3 列（与桌面版 .facts-grid 一致），
+   窄屏继续降为 2 列 / 1 列；避免默认的 3 列在长时间戳上被挤到换行。 */
+#app .settings-workspace .facts-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+}
+
+#app .settings-workspace .facts-grid > div {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 62%, var(--panel));
+  border-radius: var(--web-radius-sm);
+  background: color-mix(in srgb, var(--panel-alt) 55%, var(--panel));
+}
+
+#app .settings-workspace .facts-grid dt {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .01em;
+}
+
+#app .settings-workspace .facts-grid dd {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 待核对的重置提醒：警告底色上仍要读得清，快照代码块单独成行 */
+#app .settings-workspace .notice {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--notice) 26%, transparent);
+  border-radius: var(--web-radius-sm);
+}
+
+#app .settings-workspace .notice > p {
+  color: var(--notice);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+#app .settings-workspace .notice code {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--notice) 22%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--panel) 52%, transparent);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#app .settings-workspace .notice button {
+  color: var(--text);
+}
+
+#app .settings-workspace .notice .actions {
+  gap: 8px;
+}
+
+#app .settings-workspace .notice .actions > span {
+  color: var(--notice);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ---------- 粘性保存条 ---------- */
+
+/* 设置页目前没有渲染 .save-bar；保留按桌面版口径的形态，供后续加保存条时直接复用。 */
+#app .settings-workspace .save-bar {
+  bottom: 0;
+  border-top: 1px solid var(--web-edge);
+  background: color-mix(in srgb, var(--bg) 84%, var(--panel));
+  box-shadow: 0 -8px 18px -10px color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+/* ---------- 窄屏收拢 ---------- */
+
+@media (max-width: 620px) {
+  #app .settings-workspace .copy-row {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+
+  #app .settings-workspace .copy-row > :nth-child(3) {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  #app .settings-workspace .copy-row .actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 560px) {
+  /* 窄屏同样保持单行胶囊，靠横向滚动容纳，不回退到多行。 */
+  #app .settings-workspace .settings-tabs {
+    width: max-content;
+    max-width: 100%;
+  }
+
+  #app .settings-workspace .settings-tabs button {
+    flex: none;
+    padding-inline: 8px;
+  }
+
+  #app .settings-workspace .copy-row {
+    grid-template-columns: 76px minmax(0, 1fr);
+    padding: 8px 10px;
+  }
+}

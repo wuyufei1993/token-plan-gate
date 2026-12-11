@@ -226,7 +226,11 @@ onBeforeUnmount(() => {
 .metric-row small { color: var(--muted); font-size: 10px; }
 .metric-row strong { font-family: var(--mono); font-size: 15px; font-weight: 650; }
 .metric-row em { margin-inline-start: auto; color: var(--muted); font-size: 9px; font-style: normal; white-space: nowrap; }
-.token-trend { margin-block-start: 14px; }
+/*
+ * TrendChart 在 fullWidth 模式下按容器真实宽高绘制，高度取自 --chart-height。
+ * 不设这个变量时高度恒为 235px，窗口拉宽后曲线会被压扁，所以这里按视口高度给一档范围。
+ */
+.token-trend { margin-block-start: 14px; --chart-height: clamp(200px, 30vh, 320px); }
 .token-trend :deep(.chart-legend) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

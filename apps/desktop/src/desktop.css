@@ -117,21 +117,27 @@ th,
   padding: clamp(16px, 2.5vw, 28px) clamp(16px, 3vw, 36px);
 }
 
-.desktop-app .workspace:has(> :is(.requests-list:not([hidden]), .model-list)) {
+.desktop-app .workspace:has(> :is(.requests-list:not([hidden]), .request-detail, .model-list)) {
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
-.desktop-app .workspace-scroll:has(> .workspace > :is(.requests-list:not([hidden]), .model-list)) {
+.desktop-app .workspace-scroll:has(> .workspace > :is(.requests-list:not([hidden]), .request-detail, .model-list)) {
   scrollbar-gutter: auto;
 }
 
+.desktop-app .workspace-scroll:has(> .workspace > .request-detail) {
+  overflow: hidden;
+}
+
 .desktop-app .requests-list:not([hidden]),
-.desktop-app .list-panel {
+.desktop-app .list-panel,
+.desktop-app .request-detail {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  min-height: 0;
 }
 
 .desktop-app .list-panel { min-height: min-content; }
@@ -144,6 +150,18 @@ th,
   overflow: auto;
   overscroll-behavior: contain;
   scroll-padding-top: 42px;
+}
+
+.desktop-app .request-detail {
+  height: 100%;
+}
+
+.desktop-app .request-detail .detail-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: start;
 }
 
 .desktop-app .list-scroll:focus-visible { outline-offset: -2px; }

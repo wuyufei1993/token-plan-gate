@@ -55,6 +55,7 @@ type State struct {
 	Sync                    sub2api.Settings `json:"sub2api"`
 	Revisions               map[string]int64 `json:"revisions"`
 	PeakDefaultsInitialized bool             `json:"peak_defaults_initialized"`
+	CaptureDefaultApplied   bool             `json:"capture_default_applied"`
 	Price                   *ledger.Pricing  `json:"-"`
 }
 
@@ -80,10 +81,17 @@ func Defaults() State {
 		Gateway: Gateway{Listen: Listen{Host: "127.0.0.1", Port: 8300}, APIKey: key, Upstream: Upstream{BaseURL: upstream, APIKey: os.Getenv("TOKENPLAN_API_KEY"), Timeout: 300, Extra: map[string]any{}}},
 		Models:  Models{Allowlist: []string{}, Map: map[string]string{}}, Rates: raw,
 		Budget:    ledger.Budget{Monthly: decimal.NewFromInt(1000), ResetDay: 1, ResetTime: "00:00"},
-		Retention: ledger.Retention{Days: 14, MaxMiB: 256, CaptureKiB: 256, MetadataDays: 90}, Sync: sub2api.Defaults(),
+		Retention: ledger.Retention{Days: 14, MaxMiB: 256, CaptureKiB: defaultCaptureKiB, MetadataDays: 90}, Sync: sub2api.Defaults(),
 		Revisions: map[string]int64{"gateway": 1, "model-pricing": 1, "budget": 1, "retention": 1, "sub2api": 1},
 	}
 }
+
+// defaultCaptureKiB 是单次采集的默认额度。带工具定义的 agent 请求正文常在 100 KiB 以上，
+// 旧的 256 KiB 总量（正文与响应各 128 KiB）经常刚好卡在边界上，导致详情几乎不可用。
+const defaultCaptureKiB = 1024
+
+// legacyCaptureKiB 是上一版默认值，仅用于识别尚未调整过该设置的存量配置。
+const legacyCaptureKiB = 256
 
 func newKey() string { return "sk-" + rand.Text() }
 
@@ -145,6 +153,19 @@ func Open(ctx context.Context, db *sql.DB, defaults State) (*Store, error) {
 			}
 		}
 		state.PeakDefaultsInitialized = true
+		changed = true
+	}
+	// 旧默认 256 KiB 卡在多数 agent 请求的正文边界上，会把详情压成无效内容。
+	// 只迁移「仍是旧默认值」的配置：用户主动改成别的数字说明有自己的取舍，不能覆盖。
+	if !state.CaptureDefaultApplied {
+		if !fresh && state.Retention.CaptureKiB == legacyCaptureKiB {
+			state.Retention.CaptureKiB = defaultCaptureKiB
+			if state.Revisions == nil {
+				state.Revisions = make(map[string]int64)
+			}
+			state.Revisions["retention"]++
+		}
+		state.CaptureDefaultApplied = true
 		changed = true
 	}
 	if fresh || changed {

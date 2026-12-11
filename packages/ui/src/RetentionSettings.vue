@@ -6,7 +6,7 @@ import { useSettings } from './useSettings'
 interface Retention { days: number; max_mib: number; capture_kib: number; metadata_days: number }
 const settings = useSettings<Retention>('retention')
 const { busy, feedback, conflict, latest } = settings
-const draft = reactive<Retention>({ days: 14, max_mib: 256, capture_kib: 256, metadata_days: 90 })
+const draft = reactive<Retention>({ days: 14, max_mib: 256, capture_kib: 1024, metadata_days: 90 })
 onMounted(async () => { Object.assign(draft, await settings.load()) })
 </script>
 

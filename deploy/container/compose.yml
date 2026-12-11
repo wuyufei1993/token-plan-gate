@@ -8,6 +8,7 @@ services:
       - "127.0.0.1:8300:8300"
     volumes:
       - state:/data
+      - /etc/localtime:/etc/localtime:ro
     restart: unless-stopped
     stop_grace_period: 45s
 

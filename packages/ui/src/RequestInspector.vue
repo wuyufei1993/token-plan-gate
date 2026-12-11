@@ -2,6 +2,7 @@
 import { computed, inject, onMounted, ref, useId, watch } from 'vue'
 import CopyButton from './CopyButton.vue'
 import { adminClient, count, duration, errorText, money, timeLabel } from './client'
+import { OUTPUT_RATE_HINT, outputRateLabel } from './latency'
 import { stateLabel, type CapturedContent, type RequestDetail } from './requests'
 
 const props = defineProps<{ id: string; backLabel: string }>()
@@ -13,6 +14,12 @@ const tab = ref('summary')
 const headingId = useId()
 const backButton = ref<HTMLButtonElement>()
 const sse = computed(() => row.value?.response?.sse)
+const sseTruncated = computed(() => {
+  const value = sse.value
+  // 桌面版存成 {text, truncated} 对象；web 版存成字符串，标记在同侧的 sse_truncated 上。
+  if (typeof value === 'object' && value) return !!value.truncated
+  return !!row.value?.response?.sse_truncated
+})
 const sseText = computed(() => {
   const value = sse.value
   if (!value) return ''
@@ -20,6 +27,7 @@ const sseText = computed(() => {
 })
 const tabs = computed(() => [
   ['summary', '概览'], ['request', '请求'], ['response', '响应'],
+  // SSE 被整体裁空时正文为空，页签会消失；此时提示改在「响应」页签内显示。
   ...(sseText.value ? [['sse', 'SSE 事件']] : []),
 ])
 const part = computed(() => tab.value === 'request' ? row.value?.request : row.value?.response)
@@ -94,6 +102,7 @@ function headers(value: CapturedContent): string {
           <dl class="detail-metrics">
             <div><dt>总耗时</dt><dd>{{ duration(row.duration_ms) }}</dd></div>
             <div><dt>首字耗时</dt><dd>{{ duration(row.first_token_ms) }}</dd></div>
+            <div><dt>输出 TPS</dt><dd :title="OUTPUT_RATE_HINT">{{ outputRateLabel(row) }}</dd></div>
             <div><dt>总消耗</dt><dd>{{ money(row.yuan, 8) }}</dd></div>
           </dl>
           <section class="detail-section">
@@ -119,7 +128,7 @@ function headers(value: CapturedContent): string {
         </template>
         <section v-else-if="tab === 'sse'" class="detail-section">
           <div class="section-head"><h2>SSE 事件</h2><CopyButton :value="sseText" /></div>
-          <p v-if="typeof sse === 'object' && sse?.truncated" class="notice">SSE 事件已截断</p>
+          <p v-if="sseTruncated" class="notice">SSE 事件已截断</p>
           <pre tabindex="0" aria-label="SSE 事件原文">{{ sseText }}</pre>
         </section>
         <template v-else-if="part">
@@ -135,6 +144,8 @@ function headers(value: CapturedContent): string {
           <section class="detail-section">
             <div class="section-head"><h2>{{ tab === 'response' && row.stream ? '流式响应摘要' : '正文' }}</h2><CopyButton v-if="bodyText" :value="bodyText" /></div>
             <p v-if="part.truncated || part.body_truncated" class="notice">正文已截断</p>
+            <!-- SSE 被整体裁空时没有独立页签，提示必须留在这里，否则用户无从得知内容丢失。 -->
+            <p v-if="tab === 'response' && sseTruncated && !sseText" class="notice">SSE 事件已截断，内容未保留</p>
             <pre v-if="bodyText" tabindex="0" :aria-label="tab === 'response' && row.stream ? '流式响应摘要' : '正文'">{{ bodyText }}</pre>
             <p v-else class="detail-missing">未采集</p>
           </section>
@@ -216,7 +227,9 @@ function headers(value: CapturedContent): string {
   background: var(--panel);
 }
 .detail-content > * { min-width: 0; }
-.detail-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.detail-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+/* 调用信息只有三项，别继承概览的四列而空出一格。 */
+.call-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .detail-metrics > div { padding: clamp(8px, 2vw, 16px); background: var(--panel-alt); border-radius: 7px; }
 .detail-metrics dd { font-size: clamp(13px, 2vw, 22px); font-weight: 650; }
 .call-facts dd { font-size: 14px; font-weight: 400; }
@@ -245,7 +258,6 @@ function headers(value: CapturedContent): string {
 }
 @media (max-width: 480px) {
   .detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .detail-metrics:not(.call-facts) > :last-child { grid-column: 1 / -1; }
   .call-facts { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); }
 }
 </style>

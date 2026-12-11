@@ -71,6 +71,11 @@ impl Store {
                 settings.peak_defaults_initialized = true;
                 changed = true;
             }
+            // 旧默认 256 KiB 卡在多数 agent 请求的正文边界上，会把详情压成无效内容。
+            // 只迁移「仍是旧默认值」的配置：用户主动改成别的数字说明有自己的取舍，不能覆盖。
+            if raise_capture_default(&mut settings) {
+                changed = true;
+            }
             if !crate::config::valid_key(&settings.gateway.gateway_key) {
                 settings.gateway.gateway_key = crate::config::new_key();
                 settings.bump(&["gateway"]);
@@ -268,6 +273,22 @@ pub(crate) fn increase(transaction: &Transaction<'_>, count: i64, add: Decimal) 
     Ok(())
 }
 
+/// 把仍是旧默认值的单次采集上限提升到新默认值，返回配置是否发生变化。
+///
+/// 用户主动调整过该值（包括设为 0 关闭采集）时保持不动。迁移只执行一次，
+/// 之后 `capture_default_applied` 会阻止再次改写，即便用户之后又设回了旧默认值。
+fn raise_capture_default(settings: &mut Settings) -> bool {
+    if settings.capture_default_applied {
+        return false;
+    }
+    if settings.retention.capture_max_bytes == crate::config::LEGACY_CAPTURE_BYTES {
+        settings.retention.capture_max_bytes = crate::config::DEFAULT_CAPTURE_BYTES;
+        settings.bump(&["retention"]);
+    }
+    settings.capture_default_applied = true;
+    true
+}
+
 pub(crate) fn save_settings(connection: &Connection, settings: &Settings) -> Result<()> {
     let mut stored = settings.clone();
     stored.gateway.gateway_key = secrets::protect(&stored.gateway.gateway_key)?;
@@ -349,4 +370,40 @@ pub(crate) fn local_time(ts: f64) -> DateTime<Local> {
 
 pub(crate) fn as_error(value: impl std::fmt::Display) -> String {
     value.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::raise_capture_default;
+    use crate::config::{Settings, DEFAULT_CAPTURE_BYTES, LEGACY_CAPTURE_BYTES};
+
+    fn settings_with(capture: usize, applied: bool) -> Settings {
+        let mut settings = Settings::default();
+        settings.retention.capture_max_bytes = capture;
+        settings.capture_default_applied = applied;
+        settings
+    }
+
+    #[test]
+    fn legacy_capture_default_is_raised_once() {
+        let mut settings = settings_with(LEGACY_CAPTURE_BYTES, false);
+        assert!(raise_capture_default(&mut settings));
+        assert_eq!(settings.retention.capture_max_bytes, DEFAULT_CAPTURE_BYTES);
+        assert!(settings.capture_default_applied);
+
+        // 再次启动不应重复迁移，哪怕用户把值改回旧默认。
+        settings.retention.capture_max_bytes = LEGACY_CAPTURE_BYTES;
+        assert!(!raise_capture_default(&mut settings));
+        assert_eq!(settings.retention.capture_max_bytes, LEGACY_CAPTURE_BYTES);
+    }
+
+    #[test]
+    fn custom_capture_setting_is_preserved() {
+        for capture in [0, 384 * 1024, 2 * 1024 * 1024] {
+            let mut settings = settings_with(capture, false);
+            assert!(raise_capture_default(&mut settings));
+            assert_eq!(settings.retention.capture_max_bytes, capture);
+            assert!(settings.capture_default_applied);
+        }
+    }
 }

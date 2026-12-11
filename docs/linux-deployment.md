@@ -14,7 +14,7 @@ Linux x64 发布包包含嵌入 Web 控制台和参考费率的二进制、`conf
 
 将仓库里的 [配置样例](../deploy/config.example.json) 复制到数据目录，命名为 `config.json`。`serve` 默认读取数据目录里的这个文件，也可用 `--config` 指定路径。编辑 `gateway.listen.host` 和 `gateway.listen.port` 后重启服务。`--host` 和 `--port` 可覆盖文件中的监听地址和端口。
 
-新数据目录可通过 `TOKENPLAN_API_KEY`、`TOKENPLAN_BASE_URL` 和 `GATEWAY_API_KEY` 初始化配置。调用 Key 以 `sk-` 开头。参考费率可在「模型目录 → 价格管理」修改。
+新数据目录可通过 `TOKENPLAN_API_KEY`、`TOKENPLAN_BASE_URL` 和 `GATEWAY_API_KEY` 初始化配置。调用 Key 以 `sk-` 开头。参考费率可在模型目录中编辑对应模型配置。
 
 `config.json` 中的 `admin_password` 用于开启管理登录。省略此字段或设为空字符串时，能访问服务的人可以免登录使用管理控制台及管理 API。开放远程访问前，先设置管理员密码并重启服务。
 
@@ -42,7 +42,7 @@ sudo journalctl -u tokenplangate -f
 docker compose -f deploy/container/compose.yml up -d --build
 ```
 
-默认将容器端口映射到宿主机的 `127.0.0.1:8300`。命名卷 `state` 保存配置和账本。可将配置写到卷内的 `/data/config.json`，也可用只读挂载提供该文件，容器内的服务用户需要能读取它。默认容器命令通过 `--host 0.0.0.0` 允许宿主机访问容器内的服务。修改容器监听端口时，同时更新容器端口映射和健康检查。
+默认将容器端口映射到宿主机的 `127.0.0.1:8300`。命名卷 `state` 保存配置和账本。Compose 将宿主机的 `/etc/localtime` 只读挂载到容器，供网关读取系统时区。可将配置写到卷内的 `/data/config.json`，也可用只读挂载提供该文件，容器内的服务用户需要能读取它。默认容器命令通过 `--host 0.0.0.0` 允许宿主机访问容器内的服务。修改容器监听端口时，同时更新容器端口映射和健康检查。
 
 ### Sub2API 额度同步
 

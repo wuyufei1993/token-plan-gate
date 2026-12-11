@@ -92,17 +92,14 @@ function move(direction: number) {
 <template>
   <RequestInspector v-if="selected" :id="selected" :back-label="title" @close="closeDetails" />
   <div :hidden="!!selected" class="workspace-stack requests-list">
-    <div v-if="!props.desktop" class="segmented" aria-label="结果分组">
-      <button v-for="[id, label] in outcomes" :key="id" :aria-pressed="outcome === id" @click="outcome = id">{{ label }}</button>
-    </div>
     <details class="panel filter-panel" :open="filtersVisible">
       <summary>{{ props.desktop ? '搜索' : '筛选请求' }}</summary>
       <form class="filter-form" @submit.prevent="refresh">
         <DateRangePicker :start="draft.start_date" :end="draft.end_date" @change="Object.assign(draft, $event)" />
         <label>模型<input v-model.trim="draft.model" list="request-models" /><datalist id="request-models"><option v-for="model in options.models || []" :key="model" :value="model" /></datalist></label>
         <label>来源 IP<input v-model.trim="draft.client_ip" list="request-ips" /><datalist id="request-ips"><option v-for="ip in options.client_ips || []" :key="ip" :value="ip" /></datalist></label>
-        <label v-if="props.desktop">结果<select v-model="outcome"><option v-for="[id, label] in outcomes" :key="id" :value="id">{{ label }}</option></select></label>
-        <label v-else>类型<select v-model="draft.type"><option value="">全部</option><option value="normal">普通</option><option value="stream">流式</option></select></label>
+        <label>结果<select v-model="outcome"><option v-for="[id, label] in outcomes" :key="id" :value="id">{{ label }}</option></select></label>
+        <label v-if="!props.desktop">类型<select v-model="draft.type"><option value="">全部</option><option value="normal">普通</option><option value="stream">流式</option></select></label>
         <div class="actions">
           <button class="primary" :disabled="busy || !!dateError">刷新</button>
           <button type="button" @click="reset">重置</button>

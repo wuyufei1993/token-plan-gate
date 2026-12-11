@@ -167,6 +167,7 @@ fn read_summary(connection: &Connection, settings: &Settings) -> Result<Value> {
         .query_row("SELECT MIN(ts) FROM requests", [], |row| row.get(0))
         .map_err(as_error)?;
     Ok(json!({
+        "now": now.to_rfc3339(),
         "cycle": {
             "start":start.to_rfc3339(), "end":end.to_rfc3339(),
             "start_ts":start.timestamp(), "end_ts":end.timestamp(),

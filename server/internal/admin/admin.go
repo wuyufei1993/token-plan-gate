@@ -246,6 +246,8 @@ func (h *Handler) operation(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusInternalServerError
 	case method == "GET" && path == "/admin/pricing":
 		data = state.Rates
+	case method == "GET" && path == "/admin/clock":
+		data = map[string]string{"now": time.Now().In(time.Local).Format(time.RFC3339)}
 	case method == "GET" && path == "/admin/summary":
 		data, err = h.Ledger.Summary(ctx, state.Budget, time.Now())
 		status = http.StatusInternalServerError
@@ -325,9 +327,30 @@ func (h *Handler) settings(w http.ResponseWriter, r *http.Request, section strin
 		document, _ = h.Settings.Snapshot().Document(section)
 	}
 	if section == "sub2api" {
-		return map[string]any{"value": document.Value, "revision": document.Revision, "status": h.Sync.Status(), "timezone": time.Local.String()}, nil
+		status := h.Sync.Status()
+		return map[string]any{
+			"value": document.Value, "revision": document.Revision, "status": status,
+			"timezone": time.Local.String(), "times": syncTimes(status),
+		}, nil
 	}
 	return document, nil
+}
+
+func syncTimes(status sub2api.Status) map[string]string {
+	times := map[string]string{}
+	add := func(name string, seconds int64) {
+		if seconds != 0 {
+			times[name] = time.Unix(seconds, 0).In(time.Local).Format(time.RFC3339)
+		}
+	}
+	add("last_calibration", int64(status.LastCalibration))
+	add("next_calibration", status.NextCalibration)
+	add("last_reset", int64(status.LastReset))
+	add("next_reset", status.NextReset)
+	if status.Quota != nil {
+		add("quota_updated_at", int64(status.Quota.UpdatedAt))
+	}
+	return times
 }
 
 func read(w http.ResponseWriter, r *http.Request, value any) error {

@@ -77,3 +77,73 @@ func TestOpenFillsSavedTokenPlanPeakDefaults(t *testing.T) {
 		t.Fatalf("用户清除的峰谷规则在重启后再次生效: %+v", bill)
 	}
 }
+
+// 旧默认 256 KiB 会把详情压成无效内容，升级时应提升到新默认值。
+func TestOpenRaisesLegacyCaptureDefault(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	defaults := Defaults()
+	if _, err := Open(ctx, db, defaults); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name  string
+		saved int
+		want  int
+	}{
+		{"旧默认值会被提升", legacyCaptureKiB, defaultCaptureKiB},
+		{"用户自定义值保持不动", 384, 384},
+		{"用户主动关闭采集保持不动", 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store, err := Open(ctx, db, defaults)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved := *store.Snapshot()
+			saved.Retention.CaptureKiB = tc.saved
+			saved.CaptureDefaultApplied = false
+			if err := store.persist(ctx, &saved); err != nil {
+				t.Fatal(err)
+			}
+			store, err = Open(ctx, db, defaults)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := store.Snapshot().Retention.CaptureKiB; got != tc.want {
+				t.Fatalf("capture_kib = %d, want %d", got, tc.want)
+			}
+			if !store.Snapshot().CaptureDefaultApplied {
+				t.Fatal("migration marker must be recorded")
+			}
+		})
+	}
+}
+
+// 新建配置直接使用新默认值，且迁移标记已置位，避免后续重启再次改写。
+func TestFreshInstallUsesNewCaptureDefault(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := Open(ctx, db, Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Snapshot().Retention.CaptureKiB; got != defaultCaptureKiB {
+		t.Fatalf("fresh capture_kib = %d, want %d", got, defaultCaptureKiB)
+	}
+	if !store.Snapshot().CaptureDefaultApplied {
+		t.Fatal("fresh install must mark the migration as applied")
+	}
+	if got := store.Snapshot().Inference().CaptureBytes; got != defaultCaptureKiB*1024 {
+		t.Fatalf("capture bytes = %d, want %d", got, defaultCaptureKiB*1024)
+	}
+}

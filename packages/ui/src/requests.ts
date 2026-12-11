@@ -31,6 +31,8 @@ export interface CapturedContent {
   truncated?: boolean
   usage_reported?: boolean
   sse?: { raw?: string; text?: string; data?: string; truncated?: boolean } | string | null
+  /** web 版把 SSE 原文存成字符串，截断标记独立放在这一侧。 */
+  sse_truncated?: boolean
 }
 export interface RequestDetail extends RequestRow {
   request?: CapturedContent | null

@@ -7,6 +7,7 @@ mod pricing;
 mod protocol;
 mod queries;
 mod secrets;
+mod startup;
 mod tray;
 
 use std::{
@@ -26,7 +27,6 @@ use ledger::Store;
 use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
-use tauri_plugin_autostart::ManagerExt as _;
 use tokio::{
     net::TcpListener,
     sync::{oneshot, Mutex},
@@ -364,6 +364,7 @@ async fn admin_request(
                 query.get("search").map(String::as_str).unwrap_or_default(),
             ))
         }
+        ("GET", "/admin/clock") => Ok(json!({"now": chrono::Local::now().to_rfc3339()})),
         ("GET", "/admin/summary") => queries::summary(&state.store)
             .await
             .map_err(ApiError::internal),
@@ -375,19 +376,18 @@ async fn admin_request(
             .map_err(ApiError::bad),
         ("GET", "/admin/pricing") => Ok(state.store.settings().pricing),
         ("GET", "/admin/settings/autostart") | ("PUT", "/admin/settings/autostart") => {
-            let autostart = app.autolaunch();
-            let map_error = |error: tauri_plugin_autostart::Error| ApiError::bad(error.to_string());
+            let exe = current_exe()?;
             if method == "PUT" {
                 if body["enabled"]
                     .as_bool()
                     .ok_or_else(|| ApiError::bad("请选择启动状态"))?
                 {
-                    autostart.enable().map_err(map_error)?;
+                    startup::enable(startup::ENTRY_NAME, &exe).map_err(ApiError::bad)?;
                 } else {
-                    autostart.disable().map_err(map_error)?;
+                    startup::disable(startup::ENTRY_NAME).map_err(ApiError::bad)?;
                 }
             }
-            Ok(json!({"enabled":autostart.is_enabled().map_err(map_error)?}))
+            startup_status(&exe)
         }
         ("GET", section) if section.starts_with("/admin/settings/") => state
             .store
@@ -418,6 +418,44 @@ fn show_window(app: &AppHandle) {
     }
 }
 
+/// 当前程序的绝对路径。开机启动项必须指向它，否则升级或移动后会启动旧版本。
+fn current_exe() -> Result<String, ApiError> {
+    let path = std::env::current_exe()
+        .map_err(|error| ApiError::bad(format!("无法确定应用程序路径：{error}")))?;
+    Ok(path.display().to_string())
+}
+
+fn startup_status(exe: &str) -> Result<Value, ApiError> {
+    let status = startup::status(startup::ENTRY_NAME, exe).map_err(ApiError::bad)?;
+    Ok(json!({"enabled":status.enabled, "pending":status.pending, "blocked":status.blocked}))
+}
+
+/// 修正登录项，使其指向当前程序。
+///
+/// 这里只处理历史遗留，**不改变用户的开机启动选择**：
+///
+/// 1. 旧版本以管理员身份运行过，把登录项写进了 `HKLM`。那条记录只有提权才删得掉，
+///    普通权限的「关闭」会一直失败。当前进程恰好有权限时清掉它即可；用户若仍想要
+///    开机启动，会在设置页看到开关已关闭后自行打开。没有权限则保留，由设置页提示。
+/// 2. 安装包升级会改动可执行文件位置，`HKCU` 条目仍指向旧路径时登录后会启动一个
+///    已经消失的程序。此时只改路径，不动「任务管理器」里的开关状态。
+fn refresh_entry(exe: &str) {
+    match startup::status(startup::ENTRY_NAME, exe) {
+        Ok(status) if status.pending.is_some() => {
+            if let Err(error) = startup::remove_machine_wide(startup::ENTRY_NAME) {
+                eprintln!("无法清理系统级开机启动项：{error}");
+            }
+        }
+        Ok(status) if status.enabled => {
+            if let Err(error) = startup::repoint(startup::ENTRY_NAME, exe) {
+                eprintln!("无法更新开机启动路径：{error}");
+            }
+        }
+        Ok(_) => {}
+        Err(error) => eprintln!("无法读取开机启动状态：{error}"),
+    }
+}
+
 fn quit(app: AppHandle) {
     let state = app.state::<DesktopState>().inner().clone();
     if state.exiting.swap(true, Ordering::AcqRel) {
@@ -445,11 +483,6 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show_window(app)
         }))
-        .plugin(
-            tauri_plugin_autostart::Builder::new()
-                .args(["--tray"])
-                .build(),
-        )
         .invoke_handler(tauri::generate_handler![
             admin_request,
             tray::tray_snapshot,
@@ -462,6 +495,9 @@ fn main() {
             app.manage(state.clone());
             let handle = app.handle().clone();
             tray::build(app)?;
+            if let Ok(exe) = std::env::current_exe() {
+                refresh_entry(&exe.display().to_string());
+            }
             if !std::env::args().any(|arg| arg == "--tray") {
                 show_window(app.handle());
             }

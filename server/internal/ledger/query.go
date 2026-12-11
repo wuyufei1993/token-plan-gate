@@ -157,19 +157,57 @@ type point struct {
 	EndTS   float64 `json:"end_ts"`
 	Time    string  `json:"time"`
 	EndTime string  `json:"end_time"`
+	// Partial 表示这一格还没走完：窗口末端向上取整到了未来，桶宽完整但数据只到 now。
+	Partial bool `json:"partial,omitempty"`
+}
+
+// wallCeil 返回不小于 at 的本地墙钟刻度边界，例如 step=1h 时 14:05 → 15:00，15:00:00 → 15:00。
+//
+// 刻度必须落在本地「整点 / 整 15 分钟 / 整 5 分钟」上，而夏令时会让同一条墙钟出现两次
+// （回拨）或干脆不存在（前进），用 UTC 墙钟算术加 localWall 换算会被推到错误的一侧。
+// 这里直接从 at 逐分钟向上找第一个落在刻度上的真实时刻：正常情况最多前进一个 step，
+// 夏令时偏移最多一小时，因此余量取 step + 2 小时足够。
+func wallCeil(at time.Time, step time.Duration) time.Time {
+	minutes := int64(step / time.Minute)
+	if minutes <= 0 {
+		return at
+	}
+	probe := at.Truncate(time.Minute)
+	if probe.Before(at) {
+		probe = probe.Add(time.Minute)
+	}
+	limit := at.Add(step + 2*time.Hour)
+	for ; !probe.After(limit); probe = probe.Add(time.Minute) {
+		if int64(probe.In(time.Local).Minute())%minutes == 0 {
+			return probe
+		}
+	}
+	return at
 }
 
 func (s *Store) Trends(ctx context.Context, now time.Time) (map[string]any, error) {
 	now = now.In(time.Local)
 	midnight := localWall(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
-	start := now.Add(-24 * time.Hour)
+	const bin = 5 * time.Minute
+	const perHour = int(time.Hour / bin)
+	// 每档窗口按该档的刻度单位向上取整：
+	// 24 小时档收在整点、6 小时档收在整 15 分钟、1 小时档收在整 5 分钟。
+	// 于是每档分桶的起点都落在整小时 / 整 15 分钟 / 整 5 分钟上，
+	// 末桶最多只伸进未来一个刻度单位，刻度也不会随当前分钟数漂移成 14:05 这类值。
+	hourEnd := wallCeil(now, time.Hour)
+	quarterEnd := wallCeil(now, 15*time.Minute)
+	fiveEnd := wallCeil(now, 5*time.Minute)
+	start := hourEnd.Add(-24 * time.Hour)
+	// bins 覆盖 [start, hourEnd) 再向上取整到整桶；按实际跨度分配而不是写死 288，
+	// 这样即便夏令时让 hourEnd 与 start 相差不是恰好 24 小时，也不会有数据落在索引外被丢弃。
+	slots := int(hourEnd.Sub(start)/bin) + 1
 	rows, err := s.DB.QueryContext(ctx, `SELECT ts,yuan,status,COALESCE(input_tokens,0),COALESCE(output_tokens,0),COALESCE(cached_tokens,0)
- FROM requests WHERE ts>=? AND ts<?`, minTime(start, midnight).UnixMicro(), now.UnixMicro())
+ FROM requests WHERE ts>=? AND ts<=?`, minTime(start, midnight).UnixMicro(), now.UnixMicro())
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	bins := make([]point, 288)
+	bins := make([]point, slots)
 	today := Aggregate{Day: now.Format(time.DateOnly)}
 	var succeeded int
 	for rows.Next() {
@@ -187,28 +225,38 @@ func (s *Store) Trends(ctx context.Context, now time.Time) (map[string]any, erro
 			}
 		}
 		if ts >= start.UnixMicro() {
-			bin := &bins[(ts-start.UnixMicro())/(5*time.Minute).Microseconds()]
-			bin.Input += input
-			bin.Output += output
-			bin.Cached += max(0, min(cached, input))
+			index := (ts - start.UnixMicro()) / bin.Microseconds()
+			if index < 0 || index >= int64(len(bins)) {
+				continue
+			}
+			slot := &bins[index]
+			slot.Input += input
+			slot.Output += output
+			slot.Cached += max(0, min(cached, input))
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	aggregate := func(count, width int) []point {
+	aggregate := func(count, width int, end time.Time) []point {
 		result := make([]point, count)
-		first := len(bins) - count*width
 		for i := range result {
-			from := first + i*width
-			begin := start.Add(time.Duration(from) * 5 * time.Minute)
-			end := begin.Add(time.Duration(width) * 5 * time.Minute)
+			begin := end.Add(-time.Duration(count-i) * time.Duration(width) * bin)
+			finish := begin.Add(time.Duration(width) * bin)
 			p := &result[i]
-			p.TS, p.EndTS, p.Time, p.EndTime = timestamp(begin), timestamp(end), label(begin), label(end)
-			for _, b := range bins[from : from+width] {
-				p.Input += b.Input
-				p.Output += b.Output
-				p.Cached += b.Cached
+			p.TS, p.EndTS, p.Time, p.EndTime = timestamp(begin), timestamp(finish), label(begin), label(finish)
+			// 窗口末端向上取整到了未来，最后一格只统计到 now 为止：
+			// 标成 partial，让前端能如实说明「这一格还没走完」，而不是把半个桶画成完整一格。
+			p.Partial = finish.After(now)
+			for at := begin; at.Before(finish); at = at.Add(bin) {
+				index := (at.UnixMicro() - start.UnixMicro()) / bin.Microseconds()
+				if index < 0 || index >= int64(len(bins)) {
+					continue
+				}
+				slot := &bins[index]
+				p.Input += slot.Input
+				p.Output += slot.Output
+				p.Cached += slot.Cached
 			}
 			if p.Input > 0 {
 				p.Rate = 100 * float64(p.Cached) / float64(p.Input)
@@ -216,8 +264,14 @@ func (s *Store) Trends(ctx context.Context, now time.Time) (map[string]any, erro
 		}
 		return result
 	}
+	// 24 小时档只算一次，hours 与 windows["24"] 共用同一份结果
+	day := aggregate(24, perHour, hourEnd)
 	return map[string]any{"today": map[string]any{"date": today.Day, "yuan": today.Yuan, "requests": today.Requests, "succeeded": succeeded},
-		"hours": aggregate(24, 12), "windows": map[string]any{"24": aggregate(24, 12), "6": aggregate(24, 3), "1": aggregate(12, 1)}}, nil
+		"hours": day, "windows": map[string]any{
+			"24": day,
+			"6":  aggregate(24, 3, quarterEnd),
+			"1":  aggregate(12, 1, fiveEnd),
+		}}, nil
 }
 
 func minTime(a, b time.Time) time.Time {

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, provide, ref, useTemplateRef } from 'vue'
 import { client, sessionExpired, type Session } from './client'
-import { errorText, money, timeLabel } from '@token-plan-gate/ui/client'
+import { errorText } from '@token-plan-gate/ui/client'
 import type { Filters } from '@token-plan-gate/ui/requests'
 import { requestScrollContainer } from '@token-plan-gate/ui/useRequestDetails'
 import BrandLogo from '@token-plan-gate/ui/BrandLogo.vue'
 import RequestsPage from '@token-plan-gate/ui/RequestsPage.vue'
 import ModelsPage from '@token-plan-gate/ui/ModelsPage.vue'
-import UsagePage from '@token-plan-gate/ui/UsagePage.vue'
+import WebUsagePage from './WebUsagePage.vue'
 import GatewaySettings from '@token-plan-gate/ui/GatewaySettings.vue'
 import BudgetSettings from '@token-plan-gate/ui/BudgetSettings.vue'
 import RetentionSettings from '@token-plan-gate/ui/RetentionSettings.vue'
@@ -31,16 +31,13 @@ type SettingsTab = typeof settingsTabs[number]['id']
 const page = ref('/')
 const settingsTab = ref<SettingsTab>('upstream')
 const requestFilters = ref<Partial<Filters>>({})
-const openPrices = ref(false)
 const authenticated = ref(false)
 const checking = ref(true)
 const busy = ref(false)
 const password = ref('')
 const loginError = ref('')
-const sync = ref<{ quota?: { remaining_yuan?: number; remaining_cny?: number; updated_at?: number }; updated_at?: string; ok?: boolean }>()
 const workspaceScroll = useTemplateRef<HTMLElement>('workspaceScroll')
 provide(requestScrollContainer, workspaceScroll)
-let timer: number | undefined
 
 function navigate(url: string, replace = false) {
   if (replace) window.history.replaceState(null, '', url)
@@ -54,7 +51,7 @@ function legacyDestination() {
   if (Object.hasOwn(routes, window.location.pathname)) return routes[window.location.pathname]
   if (window.location.pathname === '/settings') {
     if (window.location.hash === '#models') return modelCatalog
-    if (window.location.hash === '#pricing') return modelCatalog + '#pricing'
+    if (window.location.hash === '#pricing') return modelCatalog
     if (window.location.hash === '#gateway') return '/settings#upstream'
   }
 }
@@ -67,7 +64,6 @@ function locationChanged() {
   }
   page.value = sections.some(section => section.path === window.location.pathname) ? window.location.pathname : '/'
   settingsTab.value = settingsTabs.find(tab => '#' + tab.id === window.location.hash)?.id ?? 'upstream'
-  openPrices.value = page.value === modelCatalog && window.location.hash === '#pricing'
   const params = new URLSearchParams(window.location.search)
   requestFilters.value = Object.fromEntries(['model', 'start_date', 'end_date', 'client_ip', 'type'].filter(name => params.has(name)).map(name => [name, params.get(name)]))
   const section = sections.find(item => item.path === page.value)
@@ -103,7 +99,6 @@ async function readSession() {
     authenticated.value = (await client.request<Session>('/admin/session')).authenticated
     if (authenticated.value) {
       locationChanged()
-      void readSync()
     }
   } catch (error) {
     loginError.value = errorText(error)
@@ -118,31 +113,20 @@ async function login() {
     if (authenticated.value) {
       password.value = ''
       locationChanged()
-      void readSync()
     }
   } catch (error) { loginError.value = errorText(error) }
   finally { busy.value = false }
 }
 function expire() {
   authenticated.value = false
-  sync.value = undefined
-}
-async function readSync() {
-  if (!authenticated.value || document.hidden || page.value !== '/') return
-  try {
-    const data = await client.request<{ value: { enabled?: boolean }; status?: typeof sync.value }>('/admin/settings/sub2api')
-    sync.value = data.value.enabled ? data.status : undefined
-  } catch { /* Preserve the last quota reading. */ }
 }
 
 onMounted(() => {
   void readSession()
-  timer = window.setInterval(readSync, 30_000)
   window.addEventListener('popstate', locationChanged)
   sessionExpired.addEventListener('expired', expire)
 })
 onBeforeUnmount(() => {
-  window.clearInterval(timer)
   window.removeEventListener('popstate', locationChanged)
   sessionExpired.removeEventListener('expired', expire)
 })
@@ -165,11 +149,9 @@ onBeforeUnmount(() => {
         <button class="primary" :disabled="busy">{{ busy ? '登录中…' : '登录' }}</button>
       </form>
       <template v-else>
-        <UsagePage v-if="page === '/'" title="周期账单" @requests="openRequests">
-          <template #balance><div v-if="sync?.quota" class="bill-balance"><span>Sub2API 账号剩余 <strong class="mono">{{ money(sync.quota.remaining_cny ?? sync.quota.remaining_yuan) }}</strong></span><small v-if="sync.quota.updated_at || sync.updated_at">{{ sync.ok === false ? '上次成功同步' : '同步于' }} {{ sync.quota.updated_at ? new Date(sync.quota.updated_at * 1000).toLocaleString('zh-CN') : timeLabel(sync.updated_at) }}</small></div></template>
-        </UsagePage>
+        <WebUsagePage v-if="page === '/'" title="周期账单" @requests="openRequests" />
         <RequestsPage v-else-if="page === '/requests'" title="请求流水" :initial="requestFilters" />
-        <ModelsPage v-else-if="page === modelCatalog" :open-prices="openPrices" web-catalog />
+        <ModelsPage v-else-if="page === modelCatalog" web-catalog />
         <template v-else>
           <div class="settings-tabs" role="tablist" aria-label="网关设置">
             <button v-for="(tab, index) in settingsTabs" :id="'tab-' + tab.id" :key="tab.id" type="button" role="tab"
